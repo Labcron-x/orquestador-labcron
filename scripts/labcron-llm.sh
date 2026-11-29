@@ -18,7 +18,7 @@ REPO=${LABCRON_LLM_REPO:-https://github.com/Labcron-x/labcron-llmapi.git}
 NODE_DIR="$HOME/.labcron-node"
 PUERTO=$(printf '%s' "$URL" | sed -nE 's#^https?://[^/:]+:([0-9]+).*#\1#p'); PUERTO=${PUERTO:-3001}
 LOG="$DIR/labcron.log"
-MODELO=${LABCRON_MODELO:-labcron/auto:smart}; MODELO=${MODELO#labcron/}
+MODELO=${LABCRON_MODELO:-labcron/auto:balanced}; MODELO=${MODELO#labcron/}
 WIN=""; case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) WIN=1 ;; esac
 
 vivo() { [ "$(curl -s -m 5 -o /dev/null -w '%{http_code}' "$URL/v1/models" 2>/dev/null)" != 000 ]; }
@@ -203,6 +203,8 @@ estado() {
     quien=$(printf '%s' "$r" | grep -i '^x-.*\(model\|provider\|platform\)' | tr -d '\r' | head -3)
     t=$(printf '%s' "$r" | sed -n '/^{/,$p' | node_cualquiera -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);console.log(j.choices?.[0]?.message?.content ?? JSON.stringify(j.error||j).slice(0,300))}catch{console.log(s.slice(0,300))}})')
     echo "  respuesta: $t"; [ -n "$quien" ] && echo "$quien" | sed 's/^/  /'
+    # La prueba solo pasa si el router contestó con texto (no un JSON de error).
+    case $t in \{*|"") echo "  ✘ el router no pudo responder: agrega keys de más proveedores o prueba otro modo (LABCRON_MODELO)"; falta=1 ;; esac
   fi
   [ $falta = 0 ] && echo "Todo listo: lanzar.sh labcron <ID>  ·  consultar.sh labcron \"<pregunta>\"" \
     || echo "Guía completa: $DIR_SKILL/guias/labcron-llm.md"

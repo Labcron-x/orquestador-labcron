@@ -4,8 +4,8 @@
 # Se maneja con OpenCode usando el proveedor "labcron" (lo agrega configurar-agentes.js).
 # Instalar, arrancar, estado y prueba: bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh
 BIN=$(command -v opencode)
-MODELO_DEF=${LABCRON_MODELO:-labcron/auto:smart}
-ESCALA=${LABCRON_ESCALA:-"labcron/auto:fast labcron/auto:balanced labcron/auto:smart labcron/auto:reliable"}
+MODELO_DEF=${LABCRON_MODELO:-labcron/auto:balanced}
+ESCALA=${LABCRON_ESCALA:-"labcron/auto:balanced labcron/auto:reliable labcron/auto:fast labcron/auto:smart"}
 INSTALAR="bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh instalar   (instala OpenCode, el router y lo deja configurado)"
 LOGIN="abre el panel (bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh panel), agrega keys gratis de proveedores y guarda la clave unificada con: labcron-llm.sh clave <clave>"
 FUERTE="respaldo sin cuota propia: rota entre decenas de proveedores gratis; código, pruebas, docs y consultas cuando agy, gemini-cli u opencode se quedan sin cuota"

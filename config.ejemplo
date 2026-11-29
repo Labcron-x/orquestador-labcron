@@ -28,8 +28,8 @@ ORQ_CONSULTA="opencode"       # preguntas sin repo (consultar.sh)
 # QODER_ESCALA=""                       # escala para reintentos con "+" en Qoder
 # MCODE_MODELO=""                       # modelo de MiniMax Code (minimax/<modelo>)
 # MCODE_ESFUERZO=""                     # esfuerzo/razonamiento de MiniMax Code
-# LABCRON_MODELO="labcron/auto:smart"      # auto | auto:fast | auto:balanced | auto:smart | auto:reliable | auto:<perfil>
-# LABCRON_ESCALA="labcron/auto:fast labcron/auto:balanced labcron/auto:smart labcron/auto:reliable"
+# LABCRON_MODELO="labcron/auto:balanced"   # auto | auto:fast | auto:balanced | auto:smart | auto:reliable | auto:<perfil>
+# LABCRON_ESCALA="labcron/auto:balanced labcron/auto:reliable labcron/auto:fast labcron/auto:smart"
 
 # ── Labcron LLM (agente "labcron"): guias/labcron-llm.md · scripts/labcron-llm.sh ──
 # LABCRON_URL="http://localhost:3001"

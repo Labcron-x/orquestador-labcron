@@ -69,8 +69,8 @@ bash ~/.claude/skills/orquestar-agentes/scripts/lanzar.sh labcron <ID>        # 
 bash ~/.claude/skills/orquestar-agentes/scripts/consultar.sh labcron "<pregunta>"
 ```
 
-Modelos (rutas del router): `labcron/auto:smart` (por defecto, el más capaz), `auto:fast`, `auto:balanced`,
-`auto:reliable` y `auto:coding` (un perfil que puedes crear en el panel). En un reintento, `+` sube al siguiente modo.
+Modelos (rutas del router): `labcron/auto:balanced` (por defecto: equilibra fiabilidad, velocidad e inteligencia), `auto:reliable`, `auto:fast`, `auto:smart` (el más capaz, pero se agota antes),
+y `auto:coding` (un perfil que puedes crear en el panel). En un reintento, `+` sube al siguiente modo.
 
 ## Comandos
 
