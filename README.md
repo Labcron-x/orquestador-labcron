@@ -120,6 +120,13 @@ agota. El instalador ya lo deja corriendo en http://localhost:3001; falta lo que
 2. Copia la clave unificada y guárdala: `bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh clave <clave>`
 3. Comprueba: `bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh prueba`
 
+Al empezar cada sesión, el orquestador arranca el router si está apagado y abre su panel
+(para no abrir el panel: `LABCRON_PANEL=0` en tu config personal).
+
+**Llevar tus keys a otra PC:** en el panel, **Keys → Exportar → Cifrado**, pon una contraseña y se descarga
+`super-key.labcron` (cifrado en el navegador con AES-256). En la otra PC: **Keys → Añadir clave → Archivos**, sube el
+archivo, pon la contraseña, **Desbloquear** e **Importar**. Abre el panel por `localhost`, no por la IP de la red.
+
 Guía completa: [guias/labcron-llm.md](guias/labcron-llm.md).
 
 ### ¿Se acabaron los tokens de Claude? Sigue sin perder la conversación
