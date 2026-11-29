@@ -12,7 +12,7 @@ Requisitos: git, Node.js, Python 3 y bash (en Windows, Git Bash).
 ```bash
 git clone https://github.com/Labcron-x/oquestado-labcron.git ~/.claude/skills/orquestar-agentes
 bash ~/.claude/skills/orquestar-agentes/instalar.sh
-# opciones: --agentes "opencode gemini-cli qwen codex labcron"   --sin-programas
+# opciones: --agentes "opencode gemini-cli qwen codex"   --sin-programas   --sin-labcron
 ```
 
 El instalador hace esto:
@@ -24,12 +24,14 @@ El instalador hace esto:
 - agrega las reglas que bloquean push, borrados, publicación y despliegues;
 - instala la skill de documentos;
 - crea tu config personal;
+- instala y arranca el router **Labcron LLM** (agente `labcron`) y abre su panel (`--sin-labcron` lo salta);
 - agrega a `~/.claude/CLAUDE.md` una línea para que Claude use la skill en todo proyecto.
 
 Respalda cada archivo que toca como `*.bak-orq` y se puede correr varias veces.
 
 **Cuota gratis que no se acaba con Labcron LLM (agente `labcron`):** un router local que junta los niveles gratis de
-decenas de proveedores y cambia de proveedor cuando uno se agota. Se activa en 5 pasos:
+decenas de proveedores y cambia de proveedor cuando uno se agota. `instalar.sh` ya lo deja corriendo; para activarlo
+solo creas tu cuenta en el panel, agregas keys y guardas tu clave:
 [guias/labcron-llm.md](guias/labcron-llm.md) (empieza con `bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh instalar`).
 
 Después inicia sesión una vez en cada CLI (`gemini`, `codex login`, `agy`; `qwen` solo con API key de pago). OpenCode con modelos

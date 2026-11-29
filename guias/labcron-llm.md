@@ -14,7 +14,8 @@ Claude ──reparte──▶ lanzar.sh labcron <ID> ──▶ OpenCode ──�
 Requisitos: tener ya instalada la skill (ver README), git y bash (en Windows, Git Bash). Node no hace falta: si el
 tuyo no es 20-24, el instalador baja un Node 22 portátil en `~/.labcron-node` sin tocar el que tienes.
 
-**1. Instalar y arrancar el router** (clona, compila, instala OpenCode, configura el proveedor y arranca):
+**1. Instalar y arrancar el router.** Si instalaste la skill con `instalar.sh`, esto ya está hecho: pasa al paso 2.
+Si no (o si falló), corre esto; clona, compila, instala OpenCode, configura el proveedor y arranca:
 
 ```bash
 bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh instalar

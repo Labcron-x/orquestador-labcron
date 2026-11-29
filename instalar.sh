@@ -2,19 +2,21 @@
 # Instala la skill orquestar-agentes para una persona del equipo. Se corre en su propia terminal (bash / Git Bash):
 #
 #   git clone <repo> ~/.claude/skills/orquestar-agentes
-#   bash ~/.claude/skills/orquestar-agentes/instalar.sh [--agentes "opencode gemini-cli qwen codex labcron"] [--sin-programas]
+#   bash ~/.claude/skills/orquestar-agentes/instalar.sh [--agentes "opencode gemini-cli qwen codex"] [--sin-programas] [--sin-labcron]
 #
 # Hace: instala los CLI de agentes que falten, las librerías de documentos (Python) y LibreOffice/pandoc,
 # configura en cada CLI los MCP (Playwright, Chrome DevTools, markitdown, Context7), las reglas deny y la skill de documentos,
-# y crea tu config personal. Respalda cada archivo que toca como *.bak-orq. Se puede correr varias veces.
+# crea tu config personal e instala y arranca el router Labcron LLM (agente "labcron", cuota gratis). Respalda cada archivo que toca como *.bak-orq. Se puede correr varias veces.
 set -u
 DIR_SKILL=$(cd "$(dirname "$0")" && pwd)
 AGENTES="opencode gemini-cli"
 PROGRAMAS=1
+LABCRON=1
 while [ $# -gt 0 ]; do
   case $1 in
     --agentes) AGENTES=$2; shift 2 ;;
     --sin-programas) PROGRAMAS=0; shift ;;
+    --sin-labcron) LABCRON=0; shift ;;
     *) echo "Opción desconocida: $1"; exit 2 ;;
   esac
 done
@@ -37,7 +39,7 @@ for a in $AGENTES; do
     gemini-cli) falta gemini && npm i -g @google/gemini-cli ;;
     qwen)       falta qwen && npm i -g @qwen-code/qwen-code ;;
     codex)      falta codex && npm i -g @openai/codex ;;
-    labcron)    bash "$DIR_SKILL/scripts/labcron-llm.sh" instalar ;;
+    labcron)    ;;  # se instala en su propio paso (por defecto; --sin-labcron lo salta)
     agy)        falta agy && falta agy.exe && echo "agy: instala Antigravity CLI desde la web de Google Antigravity (no va por npm)." ;;
     *) echo "No sé instalar '$a': agrega su adaptador en agentes/$a.sh." ;;
   esac
@@ -74,6 +76,12 @@ if [ -f "$CONFIG" ]; then echo "Ya existe: $CONFIG"
 else mkdir -p "$(dirname "$CONFIG")" && cp "$DIR_SKILL/config.ejemplo" "$CONFIG" && echo "Creada: $CONFIG (revisa la sección de permisos)"; fi
 command -v setx >/dev/null && setx PYTHONUTF8 1 >/dev/null 2>&1
 
+if [ $LABCRON = 1 ]; then
+  paso "Router Labcron LLM (agente labcron: decenas de proveedores gratis tras un solo endpoint)"
+  if bash "$DIR_SKILL/scripts/labcron-llm.sh" instalar; then LABCRON_OK=1
+  else echo "AVISO: el router no quedó listo. Reintenta luego con: bash $DIR_SKILL/scripts/labcron-llm.sh instalar"; fi
+fi
+
 paso "Skills del equipo (skills/*)"
 bash "$DIR_SKILL/scripts/instalar-skills.sh"
 
@@ -95,3 +103,15 @@ Falta solo iniciar sesión una vez en cada CLI que vayas a usar (en tu terminal)
   agy                   (cuenta de Google)
 Después, en Claude Code: /orquestar-agentes <lo que quieres hacer>
 EOF
+if [ "${LABCRON_OK:-0}" = 1 ]; then
+  cat <<EOF
+
+Router Labcron LLM corriendo en http://localhost:3001. Para activarlo (una vez):
+  1. En el panel que se abre ahora: crea tu cuenta local y en Keys agrega keys gratis de proveedores.
+  2. Copia la clave unificada (freellmapi-...) y guárdala:
+       bash $DIR_SKILL/scripts/labcron-llm.sh clave <clave>
+  3. Comprueba: bash $DIR_SKILL/scripts/labcron-llm.sh prueba
+Guía: $DIR_SKILL/guias/labcron-llm.md
+EOF
+  bash "$DIR_SKILL/scripts/labcron-llm.sh" panel >/dev/null 2>&1
+fi
