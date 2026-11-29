@@ -2,31 +2,48 @@
 # Instala la skill orquestar-agentes para una persona del equipo. Se corre en su propia terminal (bash / Git Bash):
 #
 #   git clone <repo> ~/.claude/skills/orquestar-agentes
-#   bash ~/.claude/skills/orquestar-agentes/instalar.sh [--agentes "opencode gemini-cli qwen codex"] [--sin-programas] [--sin-labcron]
+#   bash ~/.claude/skills/orquestar-agentes/instalar.sh [--agentes "agy opencode gemini-cli qwen qoder mcode codex"] [--documentos] [--libreoffice] [--sin-labcron]
 #
-# Hace: instala los CLI de agentes que falten, las librerías de documentos (Python) y LibreOffice/pandoc,
+# Hace: instala los CLI de agentes que falten; con --documentos, las librerías de Python y pandoc (~500 MB);
+# con --libreoffice, además LibreOffice (~800 MB más: pasar a PDF y recalcular Excel). Luego
 # configura en cada CLI los MCP (Playwright, Chrome DevTools, markitdown, Context7), las reglas deny y la skill de documentos,
 # crea tu config personal e instala y arranca el router Labcron LLM (agente "labcron", cuota gratis). Respalda cada archivo que toca como *.bak-orq. Se puede correr varias veces.
 set -u
 DIR_SKILL=$(cd "$(dirname "$0")" && pwd)
 AGENTES="opencode gemini-cli"
-PROGRAMAS=1
+DOCUMENTOS=0
+LIBREOFFICE=0
 LABCRON=1
 while [ $# -gt 0 ]; do
   case $1 in
     --agentes) AGENTES=$2; shift 2 ;;
-    --sin-programas) PROGRAMAS=0; shift ;;
+    --documentos) DOCUMENTOS=1; shift ;;
+    --libreoffice) DOCUMENTOS=1; LIBREOFFICE=1; shift ;;
+    --sin-programas) shift ;;  # antiguo: ahora los programas de documentos son opcionales por defecto
     --sin-labcron) LABCRON=0; shift ;;
     *) echo "Opción desconocida: $1"; exit 2 ;;
   esac
 done
 paso() { printf '\n\033[1m▸ %s\033[0m\n' "$1"; }
 falta() { ! command -v "$1" >/dev/null 2>&1; }
+programa() {  # <comando> <id winget> <paquete apt> <args brew...>
+  local cmd=$1 id=$2 apt=$3; shift 3
+  if command -v winget >/dev/null; then
+    winget list --id "$id" -e >/dev/null 2>&1 || winget install --id "$id" -e --silent --accept-package-agreements --accept-source-agreements
+  elif command -v brew >/dev/null; then
+    if falta "$cmd"; then brew install "$@"; fi
+  elif falta "$cmd"; then
+    echo "Instala $apt con tu gestor de paquetes (p. ej. sudo apt install $apt)."
+  fi
+}
 
 paso "Requisitos"
 for c in git node npm; do falta $c && { echo "Falta $c: instálalo y vuelve a correr."; exit 2; }; done
-PY=$(command -v python || command -v python3) || { echo "Falta Python 3: instálalo y vuelve a correr."; exit 2; }
-echo "git, node, npm y $("$PY" --version) listos."
+echo "git, node y npm listos."
+if [ $DOCUMENTOS = 1 ]; then
+  PY=$(command -v python || command -v python3) || { echo "Falta Python 3: instálalo y vuelve a correr con --documentos."; exit 2; }
+  echo "$("$PY" --version) listo para documentos."
+fi
 
 if [ "$(basename "$(dirname "$DIR_SKILL")")" != skills ]; then
   echo "AVISO: la skill debe quedar en ~/.claude/skills/orquestar-agentes (está en $DIR_SKILL)."
@@ -39,31 +56,28 @@ for a in $AGENTES; do
     gemini-cli) falta gemini && npm i -g @google/gemini-cli ;;
     qwen)       falta qwen && npm i -g @qwen-code/qwen-code ;;
     codex)      falta codex && npm i -g @openai/codex ;;
+    qoder)      falta qodercli && npm i -g @qoder-ai/qodercli ;;
+    mcode)      { [ -x "${MCODE_CLI:-$HOME/.minimax-code/bin/mcode}" ] || ! falta "${MCODE_CLI:-mcode}"; } || npm i -g @minimax-ai/code ;;
     labcron)    ;;  # se instala en su propio paso (por defecto; --sin-labcron lo salta)
     agy)        falta agy && falta agy.exe && echo "agy: instala Antigravity CLI desde la web de Google Antigravity (no va por npm)." ;;
     *) echo "No sé instalar '$a': agrega su adaptador en agentes/$a.sh." ;;
   esac
 done
 
-paso "Librerías de documentos (Python)"
-"$PY" -m pip install -q pypdf pdfplumber reportlab python-docx openpyxl pandas python-pptx \
-  "markitdown[all]" markitdown-mcp && echo "Listas."
-
-if [ $PROGRAMAS = 1 ]; then
-  paso "LibreOffice y pandoc"
-  if command -v winget >/dev/null; then
-    for id in TheDocumentFoundation.LibreOffice JohnMacFarlane.Pandoc; do
-      winget list --id $id -e >/dev/null 2>&1 || winget install --id $id -e --silent --accept-package-agreements --accept-source-agreements
-    done
-  elif command -v brew >/dev/null; then
-    falta soffice && brew install --cask libreoffice; falta pandoc && brew install pandoc
-  else
-    echo "Instálalos con tu gestor de paquetes (p. ej. sudo apt install libreoffice pandoc poppler-utils)."
+if [ $DOCUMENTOS = 1 ]; then
+  paso "Librerías de documentos (Python)"
+  "$PY" -m pip install -q pypdf pdfplumber reportlab python-docx openpyxl pandas python-pptx     "markitdown[all]" markitdown-mcp && echo "Listas."
+  paso "pandoc"
+  programa pandoc JohnMacFarlane.Pandoc pandoc pandoc
+  if [ $LIBREOFFICE = 1 ]; then
+    paso "LibreOffice (~800 MB)"
+    programa soffice TheDocumentFoundation.LibreOffice libreoffice --cask libreoffice
   fi
 fi
 
 paso "Configurar los agentes (MCP, reglas deny, skill de documentos)"
-node "$DIR_SKILL/scripts/configurar-agentes.js" "$DIR_SKILL"
+if [ $DOCUMENTOS = 1 ]; then node "$DIR_SKILL/scripts/configurar-agentes.js" "$DIR_SKILL" --documentos
+else node "$DIR_SKILL/scripts/configurar-agentes.js" "$DIR_SKILL"; fi
 
 paso "MCP de Claude Code (usuario: todos los proyectos)"
 if falta claude; then echo "Falta el CLI claude: instala Claude Code y vuelve a correr."
@@ -101,6 +115,10 @@ Falta solo iniciar sesión una vez en cada CLI que vayas a usar (en tu terminal)
   qwen                  (opcional y de pago: QwenCloud o Third-party con API key)
   codex login           (cuenta de ChatGPT)
   agy                   (cuenta de Google)
+  qodercli login        (si instalaste qoder)
+  mcode login           (si instalaste mcode)
+Documentos opcionales: vuelve a correr instalar.sh con --documentos (Python + pandoc, ~500 MB) o --libreoffice
+(lo mismo más LibreOffice, ~800 MB más, para pasar a PDF y recalcular fórmulas de Excel).
 Después, en Claude Code: /orquestar-agentes <lo que quieres hacer>
 EOF
 if [ "${LABCRON_OK:-0}" = 1 ]; then

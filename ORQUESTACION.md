@@ -10,10 +10,19 @@ Cada agente es un adaptador en `agentes/<nombre>.sh`; `scripts/agentes.sh` muest
 | `opencode` | `opencode` | ninguna (modelos `opencode/*` gratis) | comandos libres, pruebas, docs, investigación | todo salvo deny; `OPENCODE_FLAGS="--auto"` evita preguntas |
 | `gemini-cli` | `gemini` | Google (gratis) | contexto largo, reemplazo de agy | `auto_edit` → `GEMINI_CLI_APROBACION=yolo` |
 | `qwen` | `qwen` | API key de pago (la cuota gratis terminó en 2026-04) | código en paralelo | `auto` (clasificador) → `QWEN_APROBACION=yolo` |
+| `qoder` | `qodercli` | Qoder (`qodercli login`) | código y revisión con modo plan | `auto` → `QODER_PERMISOS` |
+| `mcode` | MiniMax Code | MiniMax (`mcode login`) | código; **sin sandbox** (smart aprueba escrituras y borrados) | no usar para lectura delicada |
 | `labcron` | `opencode` + router [Labcron LLM](https://github.com/Labcron-x/labcron-llmapi) local | keys gratis de proveedores (Groq, Cerebras, Google, OpenRouter...) en su panel | respaldo cuando los demás se quedan sin cuota: el router salta de proveedor en cada 429; se arranca solo | igual que `opencode` (`OPENCODE_FLAGS`) |
 | `codex` | `codex` | ChatGPT (pago) | **2.º en inteligencia tras Claude**: tareas complejas, depuración difícil, refactors grandes, revisión de lo delicado, documentos (plugins propios) | `workspace-write`: solo el worktree, sin red |
 
-Alias aceptados: `gemini`/`antigravity` → `agy`, `oc` → `opencode`, `gcli` → `gemini-cli`, `freellm` → `labcron`.
+Alias aceptados: `gemini`/`antigravity` → `agy`, `oc` → `opencode`, `gcli` → `gemini-cli`, `qodercli` → `qoder`,
+`minimax` → `mcode`, `freellm` → `labcron`.
+
+**Modo lectura** (`**Modo:** lectura`, o tareas `REV-*`/`INV-*`, o `ORQ_MODO=lectura`): cada adaptador arranca en solo
+lectura real (agy/OpenCode/Gemini/Qwen/Qoder en modo `plan`, Codex con sandbox `read-only`, MiniMax con
+`agentes/solo-lectura.txt`). Si el worktree cambia igual, el resumen marca `ALERTA: modo lectura violado`. La respuesta
+final queda como reporte con commit. Cada prompt lleva la marca `[orq-claude <repo>/<ID>]`: el vigilante solo detiene
+procesos de este orquestador.
 Activar `labcron`: [guias/labcron-llm.md](guias/labcron-llm.md).
 
 **Agregar otro agente** (Aider, Cursor CLI, Crush, Goose...): crea `agentes/<nombre>.sh` copiando uno existente.
@@ -60,6 +69,13 @@ Desde el repo. En `..` quedan `wt-<repo>-<ID>/` y `<repo>-<ID>.{jsonl,meta,setup
 | `resumen.sh <ID>` | Respuesta final, denegadas, ALERTA de push, errores, commits, diff, sin commit, reporte |
 | `reintentar.sh <ID> "<msg>" [modelo\|+\|-] [agente]` | Misma conversación (o agente nuevo en el mismo worktree), commit y resumen |
 | `limpiar.sh <ID>` | Quita worktree, rama y registros (`FORZAR=1` si no está integrada) |
+| `integrar.sh <ID> [--sin-limpiar]` | Merge `--no-ff` de `agente/<ID>` en la rama base y limpieza; si hay conflicto aborta y lista archivos |
+| `guardar.sh "<mensaje>" [rutas]` | Commit de `docs/agentes` y `AGENTS.md` (o de las rutas dadas) |
+| `fondo.sh lanzar\|reintentar\|consultar ...` | Lo mismo que lanzar/reintentar/consultar, en un proceso independiente que sobrevive al cierre de la sesión |
+| `esperar-fondo.sh [clave...] [--max SEG] [--todas]` | Espera sin tokens a que termine alguna (o todas) e imprime su resumen una vez (124 = plazo, 2 = nada pendiente) |
+| `consumo.sh [días\|todo]` | Tokens (entrada, caché, salida, razonamiento), costo si el CLI lo da, fallos y tiempo por agente y modelo; más sesiones de Codex y su límite. Registro en `~/.local/share/orquestar-agentes/consumo.jsonl` (`ORQ_CONSUMO=off` lo apaga) |
+| `orq.sh <comando> [args]` | Entrada única a todos los scripts |
+| `verificar.sh` · `pruebas.sh` | Verificación local (sintaxis, ShellCheck, adaptadores) y pruebas sin git ni agentes reales (las corre el CI) |
 | `labcron-llm.sh [instalar\|iniciar\|detener\|panel\|clave\|prueba\|actualizar\|configurar]` | Router Labcron LLM: instalación completa, arranque en segundo plano, estado, clave y prueba real |
 | `consultar.sh <agente> "<pregunta>" [modelo\|-] [archivos]` | Consulta sin repo en una carpeta temporal; imprime solo la respuesta |
 

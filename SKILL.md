@@ -1,6 +1,6 @@
 ---
 name: orquestar-agentes
-description: Claude orquesta y delega en agentes de CLI (Antigravity/agy, OpenCode, Gemini CLI, Qwen Code, Codex) para ahorrar tokens de Claude. Usar en CUALQUIER proyecto o consulta con trabajo delegable, de código o no: implementar, probar en navegador, crear o revisar documentos (PDF, Word, Excel, PowerPoint), investigar, resumir, revisar código. Divide en tareas, elige agente y modelo (y los cambia o escala si falla), lanza en paralelo en worktrees, valida con un resumen corto e integra. También al retomar con "Lee docs/agentes/ESTADO.md y continúa".
+description: Claude orquesta y delega en agentes de CLI (Antigravity/agy, OpenCode, Gemini CLI, Qwen Code, Qoder, MiniMax Code, Codex, Labcron LLM) para ahorrar tokens de Claude. Usar en CUALQUIER proyecto o consulta con trabajo delegable, de código o no: implementar, probar en navegador, crear o revisar documentos (PDF, Word, Excel, PowerPoint), investigar, resumir, revisar código. Divide en tareas, elige agente y modelo (y los cambia o escala si falla), lanza en paralelo en worktrees, valida con un resumen corto e integra. También al retomar con "Lee docs/agentes/ESTADO.md y continúa".
 ---
 
 # Orquestar agentes
@@ -11,7 +11,8 @@ solo la sección que necesites.
 
 `$S` = `~/.claude/skills/orquestar-agentes`. Corre los scripts con la herramienta **Bash** (en Windows es Git Bash;
 desde PowerShell `~` no se expande y `bash` puede ser el de WSL) y escribe la ruta completa en cada llamada: las
-variables no pasan de una llamada a otra. Al empezar la sesión corre `bash $S/scripts/actualizar.sh` (git pull de la
+variables no pasan de una llamada a otra. Entrada única opcional: `bash $S/scripts/orq.sh <comando> [args]`
+(`orq lanzar`, `orq integrar`, `orq consumo`...). Al empezar la sesión corre `bash $S/scripts/actualizar.sh` (git pull de la
 skill e instala los MCP nuevos; si dice "reinicia Claude Code", avísale al usuario). Luego, antes del primer reparto,
 corre `bash $S/scripts/agentes.sh`:
 dice qué agentes están instalados, sus modelos y para qué es fuerte cada uno. Para `labcron`, el estado y lo que falta
@@ -27,7 +28,7 @@ que miden consola, red o rendimiento, los agentes usan el MCP `chrome-devtools`;
   ```bash
   bash $S/scripts/consultar.sh <agente> "<pregunta>" [modelo|-] [archivos...]
   ```
-  Imprime solo la respuesta final. Para preguntas independientes, lanza varias a la vez en segundo plano.
+  Imprime solo la respuesta final. Para preguntas independientes, lanza varias a la vez con `run_in_background`.
 - **Trabajo en un repo**: el ciclo de abajo.
 
 ## Al empezar en un repo
@@ -36,11 +37,11 @@ que miden consola, red o rendimiento, los agentes usan el MCP `chrome-devtools`;
 2. Si no existe, prepara el repo **una vez**: copia `$S/plantillas/ESTADO.md` a `docs/agentes/ESTADO.md` y llena
    "Notas del proyecto" mirando solo `package.json`/README/CLAUDE.md; si no hay `AGENTS.md`, créalo desde
    `$S/plantillas/AGENTS.md` con los comandos de verificación del proyecto; crea `docs/agentes/{tareas,reportes}/`;
-   haz commit.
+   guarda con `bash $S/scripts/guardar.sh "preparar orquestación"`.
 
 ## Repartir
 
-Jerarquía de inteligencia: **Claude > Codex (ChatGPT de pago) > agy / OpenCode / Gemini CLI / Qwen**. Codex es el
+Jerarquía de inteligencia: **Claude > Codex (ChatGPT de pago) > agy / OpenCode / Gemini CLI / Qwen / Qoder / MiniMax / Labcron**. Codex es el
 agente para lo complejo; lo rutinario va a los gratuitos para no gastar la cuota de ChatGPT.
 
 | Función | Agente (config: `ORQ_*`) |
@@ -50,7 +51,21 @@ agente para lo complejo; lo rutinario va a los gratuitos para no gastar la cuota
 | En paralelo: comandos libres, migraciones, pruebas, documentos, docs | `opencode` (`ORQ_PARALELO`) |
 | Revisión cruzada del diff de otro agente (`REV-<ID>`, sin editar código) | `opencode` (`ORQ_REVISA`); `codex` si es delicado o complejo |
 | Consultas e investigación | `opencode` con Tavily/Context7 (`ORQ_CONSULTA`) |
-| Se acabó la cuota o están ocupados | `labcron` (Labcron LLM: rota entre decenas de proveedores gratis; se arranca solo), `gemini-cli`, `qwen` (`codex` solo si es complejo) |
+| Implementar en paralelo o sin cuota de agy/OpenCode | `qoder`, `mcode` (MiniMax Code: sin sandbox, no usar para lectura delicada) |
+| Se acabó la cuota o están ocupados | `labcron` (Labcron LLM: rota entre decenas de proveedores gratis; se arranca solo), `gemini-cli`, `qwen`, `qoder`, `mcode` (`codex` solo si es complejo) |
+| Imágenes (ilustraciones, fondos, maquetas) | `agy` (genera imágenes) |
+| Sistemas web con la sesión del usuario (administradores, portales, formularios con login) | **Claude**, no se delega (ver abajo) |
+
+- **Sistemas con la sesión del usuario:** los navegadores de los agentes son aislados y corren en segundo plano; nadie
+  puede iniciar sesión ahí. Hazlo tú con el MCP `chrome-devtools`: abre la página, pide al usuario que inicie sesión
+  en esa ventana y te avise; nunca pidas ni escribas su contraseña. Delega en paralelo lo que no necesita sesión
+  (comparar listas, armar datos, revisar la página pública) y verifica al final en la página.
+- **Marketing:** los agentes preparan piezas (imágenes con `agy`, textos, UTM) y analizan métricas. Publicar, crear
+  campañas o gastar presupuesto lo haces tú, solo con aprobación explícita del usuario y con las campañas en pausa.
+  Los tokens de las plataformas van fuera del repo y de los prompts.
+- **Modo de tarea:** **escritura** para implementar; **lectura** (`**Modo:** lectura` en la tarea, o prefijo `REV-`/`INV-`)
+  para revisiones, investigación y auditorías: el agente arranca en solo lectura real (modo plan, sandbox read-only)
+  y si aun así cambia algo, el resumen marca `ALERTA: modo lectura violado`. Su respuesta queda como reporte.
 
 - Claude define **antes** los contratos compartidos (tipos, API, esquema) y nunca deja dos tareas en paralelo tocando
   los mismos archivos. Lo delicado (dinero, auth, seguridad, datos personales, migraciones) lo revisa Claude a fondo.
@@ -61,29 +76,31 @@ agente para lo complejo; lo rutinario va a los gratuitos para no gastar la cuota
 
 ## Ciclo por tarea
 
-1. **Tarea:** `docs/agentes/tareas/<ID>.md` desde `$S/plantillas/tarea.md`: objetivo, archivos permitidos, contrato,
+1. **Tarea:** `docs/agentes/tareas/<ID>.md` desde `$S/plantillas/tarea.md`: objetivo, modo, archivos permitidos, contrato,
    criterios y verificación. Corta: el agente no ve esta conversación.
 2. **Lanzar** desde el repo, con `run_in_background: true` (avisa al terminar; no hagas polling):
    ```bash
    bash $S/scripts/lanzar.sh <agente> <ID> [modelo|-] [rama-base]
    ```
    Hace commit de la tarea en la rama base si no lo tiene, crea `../wt-<repo>-<ID>`, bloquea el push, instala dependencias (`SETUP="..."` lo cambia), lanza, hace commit y
-   resume. Una llamada por tarea; varias a la vez si son independientes.
+   resume. Una llamada por tarea; varias a la vez si son independientes. Si la tarea debe sobrevivir al cierre de la
+   sesión, usa `bash $S/scripts/fondo.sh lanzar <agente> <ID> ...` y luego `bash $S/scripts/esperar-fondo.sh [clave...]`
+   (con `run_in_background`; código 124 = plazo sin terminar, vuelve a llamar).
    **Vigilante (sin tokens):** `lanzar.sh` y `reintentar.sh` revisan en bash cada 5 min (`ORQ_VIGILAR_SEG=300`) que el
    registro del agente crezca. Si no crece en 2 revisiones (`ORQ_VIGILAR_CICLOS=2`, 10 min) o aparece un bloqueo
    conocido (sin créditos o cuota), detienen el agente, imprimen `ALERTA: agente colgado (...)` y
    salen con código 124. No hagas polling tú: al ver la ALERTA, reintenta con otro modelo/agente según el escalado.
 3. **Validar** con el resumen (no abras el registro): reporte, commits y `diff --stat` dentro de lo permitido,
-   denegadas, **ALERTA** de push, cambios sin commit. Corre **tú** la verificación en el worktree. Documentos:
+   denegadas, **ALERTA** de push o de modo lectura violado, consumo de tokens, cambios sin commit. Corre **tú** la verificación en el worktree. Documentos:
    ORQUESTACION.md § 5.
 4. **Si falla**, en segundo plano:
    ```bash
    bash $S/scripts/reintentar.sh <ID> "<error concreto>" [modelo|+|-] [agente]
    ```
-   Escalado: mismo modelo (`-`) una vez → `+` (siguiente modelo de la escala) → `codex` (4.º argumento; sigue
-   en el mismo worktree) → `codex` con `+` (`@xhigh`) → Claude. Si la tarea ya era de Codex: `-` → `+` → Claude.
-5. **Integrar:** `git merge --no-ff agente/<ID>` en la rama base, actualiza el tablero de ESTADO.md y
-   `bash $S/scripts/limpiar.sh <ID>`.
+   Escalado: mismo modelo (`-`) una vez → `+` (siguiente modelo de la escala) → otro agente gratis (`labcron`,
+   `qoder`...) o `codex` (4.º argumento; sigue en el mismo worktree) → `codex` con `+` (`@xhigh`) → Claude.
+5. **Integrar:** `bash $S/scripts/integrar.sh <ID>` desde la rama base: merge `--no-ff` de `agente/<ID>` y limpieza (si hay
+   conflicto aborta, lista los archivos y sale con 1; `--sin-limpiar` conserva el worktree). Actualiza el tablero de ESTADO.md.
 
 ## Esperas externas (CI, deploy, servidores)
 
@@ -107,7 +124,9 @@ bash $S/scripts/esperar.sh "<qué se espera>" <plazo_seg> <comando de chequeo...
 
 ## Entre tareas
 
-- Al cerrar cada lote: ESTADO.md al día (tablero + siguiente paso concreto) y commit, para que cualquier resumen de
+- Corre `bash $S/scripts/consumo.sh [días|todo]` al cerrar un lote o si el usuario pregunta por gasto: tokens, fallos y
+  tiempo por agente y modelo. Si un agente acumula fallos, prefiere otros.
+- Al cerrar cada lote: ESTADO.md al día (tablero + siguiente paso concreto) y `bash $S/scripts/guardar.sh "<mensaje>"`, para que cualquier resumen de
   contexto o sesión nueva retome desde ahí. Revisa `ls ..`: no deben quedar `wt-*` integrados.
 - Encadena el siguiente paso sin preguntar, **salvo** si toca un servidor, producción o despliegue; si necesita una
   decisión del usuario; o si no está claro. Ahí te detienes y preguntas.

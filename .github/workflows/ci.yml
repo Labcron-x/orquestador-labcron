@@ -50,6 +50,9 @@ jobs:
           docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:stable \
             -s bash -S error instalar.sh scripts/*.sh agentes/*.sh
 
+      - name: Modo lectura, adaptadores, consumo e instalador (sin git ni agentes reales)
+        run: bash scripts/pruebas.sh
+
       - name: Sintaxis Node
         run: |
           for f in scripts/*.js; do node --check "$f" || exit 1; done

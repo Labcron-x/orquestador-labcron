@@ -9,8 +9,10 @@ normalizar_agente() {
   case $1 in
     gemini|antigravity) echo agy ;;
     oc) echo opencode ;;
-    freellm|freellmapi|labcron-llm) echo labcron ;;
     gcli|gemini_cli) echo gemini-cli ;;
+    qodercli|qoder-cli) echo qoder ;;
+    freellm|freellmapi|labcron-llm) echo labcron ;;
+    minimax|minimax-code) echo mcode ;;
     *) echo "$1" ;;
   esac
 }
@@ -23,6 +25,17 @@ cargar_agente() {  # <nombre>
   source "$f"
   [ -n "$BIN" ] && { [ -x "$BIN" ] || command -v "$BIN" >/dev/null; } || {
     echo "$AGENTE no está instalado. Instalar: $INSTALAR · Luego: $LOGIN"; return 3; }
+}
+
+# Los PID de fondo son nativos en Windows (Start-Process), y de bash en Unix.
+fondo_vivo() {  # <ruta sin extensión>
+  local pid
+  pid=$(cat "$1.pid" 2>/dev/null) || return 1
+  [[ "$pid" =~ ^[1-9][0-9]*$ ]] || return 1
+  case $OSTYPE in
+    msys*|cygwin*) ORQ_PID="$pid" powershell.exe -NoProfile -Command 'if (Get-Process -Id $env:ORQ_PID -ErrorAction SilentlyContinue) { exit 0 } else { exit 1 }' >/dev/null 2>&1 ;;
+    *) kill -0 "$pid" 2>/dev/null ;;
+  esac
 }
 
 # Siguiente modelo de la escala del agente (para "+").
@@ -40,6 +53,7 @@ if [ -n "${1:-}" ]; then
   RAIZ=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null | sed 's#/\.git$##')
   [ -n "$RAIZ" ] || { echo "No estás en un repo git (para preguntas sin repo usa consultar.sh)"; exit 2; }
   REPO=$(basename "$RAIZ")
+  MARCA="[orq-claude $REPO/$ID]"
   PADRE=$(dirname "$RAIZ")
   WT="$PADRE/wt-$REPO-$ID"
   LOG="$PADRE/$REPO-$ID"
@@ -47,6 +61,20 @@ if [ -n "${1:-}" ]; then
   REPORTE="docs/agentes/reportes/$ID.md"
   [ -z "${SIN_META:-}" ] && [ -f "$LOG.meta" ] && source "$LOG.meta"
 fi
+
+# El modo guardado se conserva al reintentar; ORQ_MODO lo puede forzar.
+determinar_modo() {
+  MODO=${ORQ_MODO:-${MODO:-}}
+  if [ -z "$MODO" ]; then
+    MODO=escritura
+    if [[ "$ID" = REV-* || "$ID" = INV-* ]] || grep -qxE '\*\*Modo:\*\* lectura[[:space:]]*' "$RAIZ/$TAREA"; then
+      MODO=lectura
+    fi
+  fi
+  case $MODO in lectura|escritura) export MODO ;;
+    *) echo "Modo inválido: $MODO (usa lectura o escritura)."; return 2 ;;
+  esac
+}
 
 # El agente no debe publicar nada: los remotos del worktree apuntan a una URL que no existe.
 # (agy con --dangerously-skip-permissions ignora su lista deny; esto lo frena igual.)
@@ -60,6 +88,25 @@ bloquear_push() {
 
 # Commit de lo que el agente dejó sin commit.
 commit_pendiente() {
+  if [ "${MODO:-escritura}" = lectura ]; then
+    local cambios cabeza archivos
+    cambios=$(git -C "$WT" status --porcelain) || return 1
+    cabeza=$(git -C "$WT" rev-parse HEAD) || return 1
+    if [ "$cabeza" != "$LECTURA_HEAD" ]; then
+      archivos=$(git -C "$WT" diff --name-only "$LECTURA_HEAD" "$cabeza") || return 1
+      cambios="${cambios}${cambios:+$'\n'}commits: ${archivos:-sin cambios de archivos} (HEAD cambió: $LECTURA_HEAD → $cabeza)"
+    fi
+    if [ -n "$cambios" ]; then
+      printf 'ALERTA: modo lectura violado: %s\n' "${cambios//$'\n'/; }" | tee -a "$LOG.jsonl"
+    fi
+    mkdir -p "$WT/$(dirname "$REPORTE")" || return 1
+    node "$DIR_SCRIPTS/extraer.js" "$LOG.jsonl" --respuesta > "$WT/$REPORTE" || return 1
+    git -C "$WT" add -- "$REPORTE" || return 1
+    if ! git -C "$WT" diff --cached --quiet -- "$REPORTE"; then
+      git -C "$WT" commit -q -m "docs(agentes): $ID reporte de lectura" -- "$REPORTE" || return 1
+    fi
+    return 0
+  fi
   [ -z "$(git -C "$WT" status --porcelain)" ] && return 0
   git -C "$WT" add -A
   git -C "$WT" commit -q -m "chore(agentes): $ID cambios de ${AGENTE:-agente} (${MODELO:-por defecto})" \
@@ -69,10 +116,10 @@ commit_pendiente() {
 # Vigilante sin tokens: cada ORQ_VIGILAR_SEG (300 s) mira si el registro del agente creció.
 # Si no crece en ORQ_VIGILAR_CICLOS revisiones seguidas (2 → 10 min), o el registro muestra un
 # bloqueo conocido (sin créditos o cuota), corta el agente y deja ALERTA.
-procesos_de_tarea() {  # <ID> → PIDs de Windows cuyo comando menciona la tarea (todo prompt de agente la cita)
-  powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { \$_.CommandLine -match 'tareas/$1\.md' -and \$_.Name -ne 'powershell.exe' } | ForEach-Object { \$_.ProcessId }" 2>/dev/null | tr -d '\r'
+procesos_de_tarea() {  # <ID> → PIDs de Windows con la marca de este orquestador, repo y tarea.
+  ORQ_MARCA="[orq-claude $REPO/$1]" powershell.exe -NoProfile -Command 'Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match [regex]::Escape($env:ORQ_MARCA) -and $_.Name -ne "powershell.exe" } | ForEach-Object { $_.ProcessId }' 2>/dev/null | tr -d '\r'
 }
-detener_agente() {  # <pid de bash> [ID]: en Windows el árbol de bash no incluye al exe del agente; se busca por la tarea
+detener_agente() {  # <pid de bash> [ID]: en Windows se busca el exe del agente por la marca.
   local wp
   if [ -n "${2:-}" ] && command -v powershell.exe >/dev/null; then
     for wp in $(procesos_de_tarea "$2"); do taskkill //F //T //PID "$wp" >/dev/null 2>&1; done
@@ -82,11 +129,13 @@ detener_agente() {  # <pid de bash> [ID]: en Windows el árbol de bash no incluy
 }
 vigilar_agente() {  # <pid> <registro> [bytes previos: solo se revisa lo que escribe este intento]
   local pid=$1 log=$2 desde=$(( ${3:-0} + 1 )) seg=${ORQ_VIGILAR_SEG:-300} ciclos=${ORQ_VIGILAR_CICLOS:-2}
-  local previo=-1 quietos=0 t=0 tam motivo=""
+  local previo=-1 quietos=0 t=0 tam motivo="" patron
+  # Por partes: leer este código no debe confundirse con un bloqueo real del agente.
+  patron="out of ""credits|quota ""exceeded|quota ""reached|RESOURCE_""EXHAUSTED|insufficient_""quota|usage ""limit|limit_""exceeded|All models ""exhausted"
   while kill -0 "$pid" 2>/dev/null; do
     sleep 15; t=$((t + 15))
-    if tail -c +"$desde" "$log" 2>/dev/null | grep -qiE "out of credits|quota exceeded|quota reached|RESOURCE_EXHAUSTED|insufficient_quota|usage limit|All models exhausted"; then
-      motivo="bloqueo conocido: $(tail -c +"$desde" "$log" | grep -oiE "out of credits|quota exceeded|quota reached|RESOURCE_EXHAUSTED|insufficient_quota|usage limit|All models exhausted" | head -1)"
+    if tail -c +"$desde" "$log" 2>/dev/null | grep -qiE "$patron"; then
+      motivo="bloqueo conocido: $(tail -c +"$desde" "$log" | grep -oiE "$patron" | head -1)"
     elif [ $t -ge "$seg" ]; then
       t=0; tam=$(wc -c < "$log" 2>/dev/null || echo 0)
       if [ "$tam" -eq "$previo" ]; then quietos=$((quietos + 1)); else quietos=0; fi
@@ -100,8 +149,26 @@ vigilar_agente() {  # <pid> <registro> [bytes previos: solo se revisa lo que esc
   done
 }
 
+registrar_consumo() {  # <tipo> <modelo pedido> <estado> <segundos> <bytes previos>
+  [ "${ORQ_CONSUMO:-}" = off ] && return 0
+  node - "$DIR_SCRIPTS/extraer.js" "$LOG.jsonl" "${ORQ_CONSUMO:-$HOME/.local/share/orquestar-agentes/consumo.jsonl}" \
+    "${REPO:-consulta}" "${ID:-${ORQ_CONSULTA_NOMBRE:-}}" "$1" "${AGENTE:-}" "${2:-${MODELO_DEF:-predeterminado}}" "$3" "$4" "$5" >/dev/null 2>&1 <<'NODE' || :
+const fs = require('fs'), path = require('path'), {execFileSync} = require('child_process');
+const [extraer, log, destino, repo, id, tipo, agente, pedido, codigo, seg, previo] = process.argv.slice(2);
+const usos = JSON.parse(execFileSync(process.execPath, [extraer, log, '--uso', '--desde', previo], {encoding: 'utf8'}));
+const filas = usos.length ? usos : [{entrada: 0, cache: 0, salida: 0, razonamiento: 0, costo: null, sin_datos: true}];
+const fecha = new Date().toISOString();
+fs.mkdirSync(path.dirname(destino), {recursive: true});
+fs.appendFileSync(destino, filas.map(u => JSON.stringify({fecha, repo, id: id || path.basename(path.dirname(log)),
+  tipo, agente, ...u, modelo: u.modelo || pedido || 'predeterminado', codigo: Number(codigo), seg: Number(seg)})).join('\n') + '\n');
+NODE
+}
+
 ejecutar_agente() {  # <lanzar|nuevo|reintentar> <prompt> <modelo> [sesión] → salida a "$LOG.jsonl"
   local inicio=$SECONDS pid estado previo=0        # nuevo = sesión nueva (otro agente) agregada al mismo registro
+  if [ "${MODO:-escritura}" = lectura ] && [ -n "${WT:-}" ]; then
+    LECTURA_HEAD=$(git -C "$WT" rev-parse HEAD) || return 1
+  fi
   if [ "$1" != lanzar ] && [ -f "$LOG.jsonl" ]; then previo=$(wc -c < "$LOG.jsonl"); fi
   case $1 in
     lanzar) agente_lanzar "$2" "$3" > "$LOG.jsonl" 2>&1 & ;;
@@ -110,5 +177,6 @@ ejecutar_agente() {  # <lanzar|nuevo|reintentar> <prompt> <modelo> [sesión] →
   esac
   pid=$!
   if vigilar_agente "$pid" "$LOG.jsonl" "$previo"; then wait "$pid"; estado=$?; else wait "$pid" 2>/dev/null; estado=124; fi
+  registrar_consumo "$1" "$3" "$estado" "$((SECONDS - inicio))" "$previo" 2>/dev/null || :
   echo "Código de salida: $estado · $(( (SECONDS - inicio) / 60 )) min"
 }
