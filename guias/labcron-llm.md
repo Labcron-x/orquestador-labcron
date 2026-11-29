@@ -90,6 +90,8 @@ Config opcional en `~/.config/orquestar-agentes/config`: `LABCRON_URL` (por defe
 
 ## Problemas
 
+- **Pantalla en blanco en el panel**: pulsa **Ctrl + Shift + R** (o el botón *Recargar* del aviso que aparece a los
+  10 s). Si sigue, corre `labcron-llm.sh`: si marca "el panel no carga", corre `labcron-llm.sh actualizar`.
 - **"0 modelos listos"**: no agregaste keys de proveedores, o todas están en enfriamiento. Agrega más en Keys.
 - **"rechaza la clave"**: copia otra vez la clave unificada (no la licencia `fla_...`) y guárdala con `clave`.
 - **No arranca**: revisa `~/labcron-llmapi/labcron.log.err`. Si el puerto 3001 está ocupado, cambia `PORT` en

@@ -22,6 +22,15 @@ MODELO=${LABCRON_MODELO:-labcron/auto:smart}; MODELO=${MODELO#labcron/}
 WIN=""; case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) WIN=1 ;; esac
 
 vivo() { [ "$(curl -s -m 5 -o /dev/null -w '%{http_code}' "$URL/v1/models" 2>/dev/null)" != 000 ]; }
+# El panel carga de verdad: la página pide su JS principal y el servidor lo entrega como JavaScript
+# (si falta, el servidor devuelve HTML y el navegador muestra una pantalla en blanco).
+panel_ok() {
+  local js tipo
+  js=$(curl -s -m 8 "$URL/" 2>/dev/null | grep -o 'assets/index-[^"]*\.js' | head -1)
+  [ -n "$js" ] || return 1
+  tipo=$(curl -s -m 8 -o /dev/null -w '%{http_code} %{content_type}' "$URL/$js" 2>/dev/null)
+  case $tipo in 200\ *javascript*) return 0 ;; *) return 1 ;; esac
+}
 
 # ── Node 20-24 (el router usa better-sqlite3 nativo y no acepta Node 25+) ─────────
 node_valido() { local v; v=$("$1" -v 2>/dev/null | sed -E 's/^v([0-9]+).*/\1/'); [ -n "$v" ] && [ "$v" -ge 20 ] && [ "$v" -le 24 ]; }
@@ -57,7 +66,7 @@ con_node() { PATH="$NODE_BIN:$PATH" "$@"; }
 # ── Arrancar / detener ──────────────────────────────────────────────────────────
 iniciar() {
   vivo && { echo "Labcron LLM ya está corriendo en $URL"; return 0; }
-  [ -f "$DIR/server/dist/index.js" ] || { echo "El router no está instalado/compilado en $DIR. Corre: bash $DIR_SCRIPTS/labcron-llm.sh instalar"; return 1; }
+  [ -f "$DIR/server/dist/index.js" ] && [ -f "$DIR/client/dist/index.html" ]     || { echo "El router o su panel no están compilados en $DIR. Corre: bash $DIR_SCRIPTS/labcron-llm.sh instalar"; return 1; }
   buscar_node || { echo "Falta Node 20-24. Corre: bash $DIR_SCRIPTS/labcron-llm.sh instalar"; return 1; }
   echo "Arrancando Labcron LLM en $URL (registro: $LOG)..."
   if [ -n "$WIN" ]; then
@@ -74,7 +83,13 @@ iniciar() {
   else
     ( cd "$DIR/server" && nohup "$NODE_BIN/node" dist/index.js > "$LOG" 2> "$LOG.err" < /dev/null & )
   fi
-  local i; for i in $(seq 1 60); do vivo && { echo "Listo: panel y API en $URL"; return 0; }; sleep 2; done
+  local i; for i in $(seq 1 60); do
+    if vivo; then
+      panel_ok && { echo "Listo: panel y API en $URL"; return 0; }
+      echo "AVISO: la API responde pero el panel no carga (compilación incompleta). Corre: bash $DIR_SCRIPTS/labcron-llm.sh actualizar"; return 0
+    fi
+    sleep 2
+  done
   echo "No respondió en 120 s. Mira $LOG y $LOG.err"; tail -5 "$LOG.err" 2>/dev/null; return 1
 }
 detener() {
@@ -125,6 +140,7 @@ instalar() {
   echo "Instalando dependencias y compilando (unos minutos)..."
   ( cd "$DIR" && con_node npm install --no-audit --no-fund --loglevel=error && con_node npm run build --silent ) > "$DIR/instalacion.log" 2>&1 \
     || { echo "Falló la instalación o la compilación. Mira $DIR/instalacion.log"; tail -15 "$DIR/instalacion.log"; return 1; }
+  [ -f "$DIR/client/dist/index.html" ] || { echo "La compilación no generó el panel (client/dist). Mira $DIR/instalacion.log"; return 1; }
   if ! command -v opencode >/dev/null; then
     echo "Instalando OpenCode (npm i -g opencode-ai)..."
     if command -v npm >/dev/null; then npm i -g opencode-ai --loglevel=error; else con_node npm i -g opencode-ai --loglevel=error; fi \
@@ -165,6 +181,9 @@ estado() {
   if [ -n "$oc" ] && grep -q '"labcron"' "$oc"; then ok "proveedor labcron en OpenCode"
   else no "OpenCode sin proveedor labcron: bash $DIR_SCRIPTS/labcron-llm.sh configurar"; fi
   vivo && ok "router responde" || no "router apagado: bash $DIR_SCRIPTS/labcron-llm.sh iniciar"
+  if vivo; then
+    panel_ok && ok "panel carga ($URL)" || no "el panel no carga (pantalla en blanco): bash $DIR_SCRIPTS/labcron-llm.sh actualizar"
+  fi
   if [ -z "$KEY" ]; then
     no "sin clave unificada: bash $DIR_SCRIPTS/labcron-llm.sh panel y luego: labcron-llm.sh clave <clave>"
   elif vivo; then
@@ -194,7 +213,9 @@ case "${1:-}" in
   instalar) instalar ;;
   iniciar) iniciar ;;
   detener) detener ;;
-  panel) vivo || iniciar || exit 1; echo "Abriendo $URL"; abrir "$URL" ;;
+  panel) vivo || iniciar || exit 1
+         panel_ok || echo "AVISO: el panel no carga bien; si ves la pantalla en blanco corre: bash $DIR_SCRIPTS/labcron-llm.sh actualizar"
+         echo "Abriendo $URL"; abrir "$URL/?v=$(date +%s)" ;;
   clave) guardar_clave "${2:-}" ;;
   configurar) configurar ;;
   actualizar) actualizar ;;
