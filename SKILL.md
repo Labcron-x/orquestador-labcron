@@ -1,6 +1,6 @@
 ---
 name: orquestar-agentes
-description: Claude orquesta y delega en agentes de CLI (Antigravity/agy, OpenCode, Gemini CLI, Qwen Code, Qoder, MiniMax Code, Codex, Labcron LLM) para ahorrar tokens de Claude. Usar en CUALQUIER proyecto o consulta con trabajo delegable, de código o no: implementar, probar en navegador, crear o revisar documentos (PDF, Word, Excel, PowerPoint), investigar, resumir, revisar código. Divide en tareas, elige agente y modelo (y los cambia o escala si falla), lanza en paralelo en worktrees, valida con un resumen corto e integra. También al retomar con "Lee docs/agentes/ESTADO.md y continúa".
+description: Claude orquesta y delega en agentes de CLI (Antigravity/agy, OpenCode, Gemini CLI, Codex, Labcron LLM) para ahorrar tokens de Claude. Usar en CUALQUIER proyecto o consulta con trabajo delegable, de código o no: implementar, probar en navegador, crear o revisar documentos (PDF, Word, Excel, PowerPoint), investigar, resumir, revisar código. Divide en tareas, elige agente y modelo (y los cambia o escala si falla), lanza en paralelo en worktrees, valida con un resumen corto e integra. También al retomar con "Lee docs/agentes/ESTADO.md y continúa".
 ---
 
 # Orquestar agentes
@@ -41,7 +41,7 @@ que miden consola, red o rendimiento, los agentes usan el MCP `chrome-devtools`;
 
 ## Repartir
 
-Jerarquía de inteligencia: **Claude > Codex (ChatGPT de pago) > agy / OpenCode / Gemini CLI / Qwen / Qoder / MiniMax / Labcron**. Codex es el
+Jerarquía de inteligencia: **Claude > Codex (ChatGPT de pago) > agy / OpenCode / Gemini CLI / Labcron**. Codex es el
 agente para lo complejo; lo rutinario va a los gratuitos para no gastar la cuota de ChatGPT.
 
 | Función | Agente (config: `ORQ_*`) |
@@ -51,8 +51,8 @@ agente para lo complejo; lo rutinario va a los gratuitos para no gastar la cuota
 | En paralelo: comandos libres, migraciones, pruebas, documentos, docs | `opencode` (`ORQ_PARALELO`) |
 | Revisión cruzada del diff de otro agente (`REV-<ID>`, sin editar código) | `opencode` (`ORQ_REVISA`); `codex` si es delicado o complejo |
 | Consultas e investigación | `opencode` con Tavily/Context7 (`ORQ_CONSULTA`) |
-| Implementar en paralelo o sin cuota de agy/OpenCode | `qoder`, `mcode` (MiniMax Code: sin sandbox, no usar para lectura delicada) |
-| Se acabó la cuota o están ocupados | `labcron` (Labcron LLM: rota entre decenas de proveedores gratis; se arranca solo), `gemini-cli`, `qwen`, `qoder`, `mcode` (`codex` solo si es complejo) |
+| Implementar en paralelo o sin cuota de agy/OpenCode | `opencode` (`ORQ_PARALELO`), `labcron` |
+| Se acabó la cuota o están ocupados | `labcron` (Labcron LLM: rota entre decenas de proveedores gratis; se arranca solo), `gemini-cli` (`codex` solo si es complejo) |
 | Imágenes (ilustraciones, fondos, maquetas) | `agy` (genera imágenes) |
 | Sistemas web con la sesión del usuario (administradores, portales, formularios con login) | **Claude**, no se delega (ver abajo) |
 
@@ -98,7 +98,7 @@ agente para lo complejo; lo rutinario va a los gratuitos para no gastar la cuota
    bash $S/scripts/reintentar.sh <ID> "<error concreto>" [modelo|+|-] [agente]
    ```
    Escalado: mismo modelo (`-`) una vez → `+` (siguiente modelo de la escala) → otro agente gratis (`labcron`,
-   `qoder`...) o `codex` (4.º argumento; sigue en el mismo worktree) → `codex` con `+` (`@xhigh`) → Claude.
+   `gemini-cli`...) o `codex` (4.º argumento; sigue en el mismo worktree) → `codex` con `+` (`@xhigh`) → Claude.
 5. **Integrar:** `bash $S/scripts/integrar.sh <ID>` desde la rama base: merge `--no-ff` de `agente/<ID>` y limpieza (si hay
    conflicto aborta, lista los archivos y sale con 1; `--sin-limpiar` conserva el worktree). Actualiza el tablero de ESTADO.md.
 

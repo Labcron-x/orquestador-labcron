@@ -20,14 +20,8 @@ ORQ_CONSULTA="opencode"       # preguntas sin repo (consultar.sh)
 # OPENCODE_ESCALA="opencode/big-pickle opencode/deepseek-v4.1-flash-free opencode/glm-5.3-flash-free"
 # GEMINI_CLI_MODELO="gemini-3.8-flash"  # vacío = el del CLI (Auto, suele dar 503 en cuota gratis)
 # GEMINI_CLI_ESCALA=""
-# QWEN_MODELO=""
-# QWEN_ESCALA=""
 # CODEX_MODELO="@high"         # <modelo>@<esfuerzo>; sin modelo = el de ~/.codex/config.toml
 # CODEX_ESCALA="@high @xhigh"
-# QODER_MODELO=""                       # modelo de Qoder CLI (ver qodercli --list-models)
-# QODER_ESCALA=""                       # escala para reintentos con "+" en Qoder
-# MCODE_MODELO=""                       # modelo de MiniMax Code (minimax/<modelo>)
-# MCODE_ESFUERZO=""                     # esfuerzo/razonamiento de MiniMax Code
 # LABCRON_MODELO="labcron/auto:balanced"   # auto | auto:fast | auto:balanced | auto:smart | auto:reliable | auto:<perfil>
 # LABCRON_ESCALA="labcron/auto:balanced labcron/auto:reliable labcron/auto:fast labcron/auto:smart"
 
@@ -43,6 +37,4 @@ ORQ_CONSULTA="opencode"       # preguntas sin repo (consultar.sh)
 # AGY_FLAGS="--dangerously-skip-permissions"   # OJO: agy ignora entonces su lista deny
 # OPENCODE_FLAGS="--auto"                      # aprueba todo lo que no esté en su lista deny
 # GEMINI_CLI_APROBACION="yolo"                 # auto_edit (defecto) | yolo
-# QWEN_APROBACION="auto"                       # auto (defecto: un clasificador decide) | yolo
 # CODEX_SANDBOX="workspace-write"              # workspace-write (defecto, sin red) | danger-full-access
-# QODER_PERMISOS="auto"                        # permisos de Qoder CLI (auto | default)

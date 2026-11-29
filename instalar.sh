@@ -2,7 +2,7 @@
 # Instala la skill orquestar-agentes para una persona del equipo. Se corre en su propia terminal (bash / Git Bash):
 #
 #   git clone <repo> ~/.claude/skills/orquestar-agentes
-#   bash ~/.claude/skills/orquestar-agentes/instalar.sh [--agentes "agy opencode gemini-cli qwen qoder mcode codex"] [--documentos] [--libreoffice]
+#   bash ~/.claude/skills/orquestar-agentes/instalar.sh [--agentes "agy opencode gemini-cli codex"] [--documentos] [--libreoffice]
 #
 # Hace: instala los CLI de agentes que falten; con --documentos, las librerías de Python y pandoc (~500 MB);
 # con --libreoffice, además LibreOffice (~800 MB más: pasar a PDF y recalcular Excel). Luego
@@ -54,10 +54,7 @@ for a in $AGENTES; do
   case $a in
     opencode)   falta opencode && npm i -g opencode-ai ;;
     gemini-cli) falta gemini && npm i -g @google/gemini-cli ;;
-    qwen)       falta qwen && npm i -g @qwen-code/qwen-code ;;
     codex)      falta codex && npm i -g @openai/codex ;;
-    qoder)      falta qodercli && npm i -g @qoder-ai/qodercli ;;
-    mcode)      { [ -x "${MCODE_CLI:-$HOME/.minimax-code/bin/mcode}" ] || ! falta "${MCODE_CLI:-mcode}"; } || npm i -g @minimax-ai/code ;;
     labcron)    ;;  # se instala siempre en su propio paso (obligatorio)
     agy)        falta agy && falta agy.exe && echo "agy: instala Antigravity CLI desde la web de Google Antigravity (no va por npm)." ;;
     *) echo "No sé instalar '$a': agrega su adaptador en agentes/$a.sh." ;;
@@ -113,11 +110,8 @@ cat <<'EOF'
 Falta solo iniciar sesión una vez en cada CLI que vayas a usar (en tu terminal):
   opencode auth login   (opcional: los modelos opencode/* gratis no lo piden)
   gemini                (en la carpeta que contiene tus repos: Login with Google + Trust parent folder)
-  qwen                  (opcional y de pago: QwenCloud o Third-party con API key)
   codex login           (cuenta de ChatGPT)
   agy                   (cuenta de Google)
-  qodercli login        (si instalaste qoder)
-  mcode login           (si instalaste mcode)
 Documentos opcionales: vuelve a correr instalar.sh con --documentos (Python + pandoc, ~500 MB) o --libreoffice
 (lo mismo más LibreOffice, ~800 MB más, para pasar a PDF y recalcular fórmulas de Excel).
 Después, en Claude Code: /orquestar-agentes <lo que quieres hacer>

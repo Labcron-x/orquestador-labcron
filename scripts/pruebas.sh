@@ -13,40 +13,30 @@ capturar() {
 agy() { capturar "$@"; }
 opencode() { capturar "$@"; }
 gemini() { capturar "$@"; }
-qwen() { capturar "$@"; }
-qodercli() { capturar "$@"; }
-mcode() { capturar "$@"; }
-export -f capturar agy opencode gemini qwen qodercli mcode
+export -f capturar agy opencode gemini
 
-for a in agy opencode gemini-cli qwen qoder mcode; do
+for a in agy opencode gemini-cli; do
   (
-    export AGY=agy MCODE_CLI=mcode AGY_FLAGS=--inseguro OPENCODE_FLAGS=--inseguro
-    export GEMINI_CLI_APROBACION=yolo QWEN_APROBACION=yolo QODER_PERMISOS=auto MCODE_ESFUERZO=high
+    export AGY=agy AGY_FLAGS=--inseguro OPENCODE_FLAGS=--inseguro
+    export GEMINI_CLI_APROBACION=yolo
     source "$DIR_SKILL/agentes/$a.sh"
     for MODO in lectura escritura; do
       export MODO
       for funcion in agente_lanzar agente_reintentar; do
-        "$funcion" 'prompt con espacios' 'minimax/modelo' 'sesion de prueba'
+        "$funcion" 'prompt con espacios' 'modelo-de-prueba' 'sesion de prueba'
         node - "$a" "$MODO" "$funcion" "$TMP_PRUEBA" "$DIR_SKILL" <<'NODE'
 const fs = require('fs'), assert = require('assert');
 const [a, modo, funcion, tmp, skill] = process.argv.slice(2);
 const args = fs.readFileSync(tmp + '/args', 'utf8').trimEnd().split('\n');
 const stdin = fs.readFileSync(tmp + '/stdin', 'utf8');
 const lectura = modo === 'lectura';
-const flag = {agy: '--mode', opencode: '--agent', 'gemini-cli': '--approval-mode', qwen: '--approval-mode', qoder: '--permission-mode', mcode: '--permission'}[a];
-const defecto = {agy: 'accept-edits', opencode: 'build', 'gemini-cli': 'yolo', qwen: 'yolo', qoder: 'auto', mcode: 'smart'}[a];
-assert.strictEqual(args[args.indexOf(flag) + 1], lectura && a !== 'mcode' ? 'plan' : defecto);
+const flag = {agy: '--mode', opencode: '--agent', 'gemini-cli': '--approval-mode'}[a];
+const defecto = {agy: 'accept-edits', opencode: 'build', 'gemini-cli': 'yolo'}[a];
+assert.strictEqual(args[args.indexOf(flag) + 1], lectura ? 'plan' : defecto);
 if (a === 'agy' || a === 'opencode') assert.strictEqual(args.includes('--inseguro'), !lectura);
-if (a === 'mcode') {
-  assert.strictEqual(stdin, 'prompt con espacios\n');
-  assert.strictEqual(args.includes('--append-system-prompt-file'), lectura);
-  if (lectura) assert.ok(args[args.indexOf('--append-system-prompt-file') + 1].endsWith('/agentes/solo-lectura.txt'));
-  assert.strictEqual(args[args.indexOf('--effort') + 1], 'high');
-} else {
-  assert.strictEqual(stdin, '');
-  assert(args.includes('prompt con espacios'));
-}
-if (funcion === 'agente_reintentar' && ['agy', 'opencode', 'qoder', 'mcode'].includes(a)) assert(args.includes('sesion de prueba'));
+assert.strictEqual(stdin, '');
+assert(args.includes('prompt con espacios'));
+if (funcion === 'agente_reintentar' && ['agy', 'opencode'].includes(a)) assert(args.includes('sesion de prueba'));
 NODE
       done
     done
@@ -70,8 +60,8 @@ done
   ORQ_MODO=lectura determinar_modo; [ "$MODO" = lectura ]
   : > "$RAIZ/$TAREA"
   determinar_modo; [ "$MODO" = lectura ] # Conserva el modo guardado aunque cambie la tarea.
-  [ "$(normalizar_agente qodercli)" = qoder ] && [ "$(normalizar_agente qoder-cli)" = qoder ]
-  [ "$(normalizar_agente minimax)" = mcode ] && [ "$(normalizar_agente minimax-code)" = mcode ]
+  [ "$(normalizar_agente oc)" = opencode ] && [ "$(normalizar_agente gcli)" = gemini-cli ]
+  [ "$(normalizar_agente freellm)" = labcron ] && [ "$(normalizar_agente antigravity)" = agy ]
   if ORQ_MODO=invalido determinar_modo >/dev/null; then exit 1; fi
   echo 'Detección, prioridad, persistencia de modo y alias OK'
 )
@@ -90,24 +80,11 @@ const fs = require('fs'), assert = require('assert'), {execFileSync} = require('
 const [skill, tmp] = process.argv.slice(2), registro = tmp + '/registro';
 const extraer = modo => execFileSync(process.execPath, [skill + '/scripts/extraer.js', registro, ...modo ? [modo] : []], {encoding: 'utf8'});
 const escribir = eventos => fs.writeFileSync(registro, eventos.map(e => JSON.stringify(e)).join('\n') + '\n');
-escribir([{type: 'result', session_id: 'qoder-1', result: 'Reporte Qoder completo'}]);
-assert.strictEqual(extraer('--sesion'), 'qoder-1');
-assert.strictEqual(extraer('--respuesta'), 'Reporte Qoder completo');
-console.log('Qoder: sesión=qoder-1; respuesta=Reporte Qoder completo');
-const mensaje = {type: 'item.completed', sessionId: 'mcode-1', item: {type: 'agent_message', content: 'Reporte MiniMax completo'}};
-escribir([mensaje]);
-assert.strictEqual(extraer('--respuesta'), 'Reporte MiniMax completo');
-escribir([mensaje, {type: 'exec.completed', sessionId: 'mcode-1', result: {status: 'succeeded', output: 'Respuesta final MiniMax'}}]);
-assert.strictEqual(extraer('--sesion'), 'mcode-1');
-assert.strictEqual(extraer('--respuesta'), 'Respuesta final MiniMax');
+escribir([{type: 'result', session_id: 'gemini-1', result: 'Reporte Gemini completo'}]);
+assert.strictEqual(extraer('--sesion'), 'gemini-1');
+assert.strictEqual(extraer('--respuesta'), 'Reporte Gemini completo');
 assert(!extraer().includes('Errores:'));
-console.log('MiniMax: sesión=mcode-1; item.content y result.output OK');
-for (const status of ['failed', 'limit_exceeded', 'timeout']) {
-  escribir([{type: 'exec.completed', sessionId: 'mcode-1', result: {status, error: 'detalle'}}]);
-  assert(extraer().includes('MiniMax Code: ' + status + ': detalle'));
-  assert(extraer('--respuesta').includes('ERROR del agente:'));
-}
-console.log('MiniMax: failed, limit_exceeded y timeout detectados como errores');
+console.log('Gemini CLI: sesión=gemini-1; respuesta=Reporte Gemini completo');
 NODE
 
 # El instalador se prueba con funciones exportadas: no instala ni configura nada real.
@@ -117,7 +94,7 @@ for opciones in '' '--documentos' '--libreoffice'; do
   "$BASH" -c '
     codex() { :; }; setx() { :; }
     command() {
-      if [ "${1:-}" = -v ] && [ "${2:-}" = qodercli ]; then return 1; fi
+      if [ "${1:-}" = -v ] && [ "${2:-}" = opencode ]; then return 1; fi
       builtin command "$@"
     }
     npm() { echo "npm $*" >> "$TMP_PRUEBA/instalacion"; }
@@ -125,14 +102,13 @@ for opciones in '' '--documentos' '--libreoffice'; do
     winget() { echo "winget $*" >> "$TMP_PRUEBA/instalacion"; }
     node() { echo "node $*" >> "$TMP_PRUEBA/instalacion"; }
     bash() { :; }
-    ORQ_CONFIG=$TMP_PRUEBA/config MCODE_CLI=orq-mcode-ausente source "$0" --agentes "qoder mcode" "$@"
+    ORQ_CONFIG=$TMP_PRUEBA/config source "$0" --agentes "opencode codex" "$@"
   ' "$DIR_SKILL/instalar.sh" ${opciones} >/dev/null
   node - "$TMP_PRUEBA" "$opciones" <<'NODE'
 const fs = require('fs'), assert = require('assert');
 const [tmp, opciones] = process.argv.slice(2), log = fs.readFileSync(tmp + '/instalacion', 'utf8');
 const documentos = opciones !== '';
-assert(log.includes('npm i -g @qoder-ai/qodercli'));
-assert(log.includes('npm i -g @minimax-ai/code'));
+assert(log.includes('npm i -g opencode-ai'));
 assert.strictEqual(log.includes('-m pip install'), documentos);
 assert.strictEqual(log.includes('JohnMacFarlane.Pandoc'), documentos);
 assert.strictEqual(log.includes('TheDocumentFoundation.LibreOffice'), opciones === '--libreoffice');
@@ -172,8 +148,7 @@ const claude = {type: 'result', usage: {input_tokens: 80, output_tokens: 20, cac
 escribir([claude]);
 assert.deepStrictEqual(extraer(), [fila(null, 120, 30, 20)]);
 for (const inicio of [{type: 'init', model: 'gemini-inicio'},
-  {type: 'system', subtype: 'init', model: 'qwen-inicio'},
-  {type: 'assistant', message: {model: 'qoder-respuesta'}}]) {
+  {type: 'assistant', message: {model: 'opencode-respuesta'}}]) {
   const modelo = inicio.model || inicio.message.model;
   escribir([inicio, {type: 'text', part: {text: 'paso intermedio'}}, claude]);
   assert.deepStrictEqual(extraer(), [fila(modelo, 120, 30, 20)]);
@@ -187,8 +162,8 @@ escribir([{type: 'system', subtype: 'init', model: 'anterior'},
   {type: 'assistant', message: {model: 'vigente'}}, claude]);
 assert.deepStrictEqual(extraer(), [fila('vigente', 120, 30, 20)]);
 console.log('Consumo: modelos de inicio y assistant conservados hasta result OK');
-escribir([{...claude, model: 'qoder', total_cost_usd: 0.0123}]);
-assert.deepStrictEqual(extraer(), [fila('qoder', 120, 30, 20, 0, 0.0123)]);
+escribir([{...claude, model: 'oc', total_cost_usd: 0.0123}]);
+assert.deepStrictEqual(extraer(), [fila('oc', 120, 30, 20, 0, 0.0123)]);
 const turno = {type: 'turn.completed', usage: {input_tokens: 100, cached_input_tokens: 40, output_tokens: 10, reasoning_output_tokens: 5}};
 escribir([turno, turno]);
 assert.deepStrictEqual(extraer(), [fila(null, 200, 80, 20, 10)]);

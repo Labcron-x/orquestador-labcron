@@ -52,7 +52,7 @@ const VERIFICACION = ["git status", "git diff", "git log", "npm test", "npm run 
   "pytest", "python -m pytest", "go test ./...", "cargo test", "dotnet test"];
 const hecho = [];
 
-// mcpServers {command,args} — formato de agy, Gemini CLI y Qwen.
+// mcpServers {command,args} — formato de agy y Gemini CLI.
 function mcpServers(p, nombre) {
   const j = leerJsonc(p); j.mcpServers = j.mcpServers || {};
   let n = 0; for (const [k, v] of Object.entries(MCP)) if (!j.mcpServers[k]) { j.mcpServers[k] = v; n++; }
@@ -106,9 +106,8 @@ if (hay("opencode")) {
   if (n) { escribir(p, j); hecho.push(`opencode: ${n} cambios en ${p}`); }
   skillDocumentos(path.join(dir, "skills"), "opencode");
 }
-// Gemini CLI y Qwen Code
+// Gemini CLI
 if (hay("gemini")) mcpServers(path.join(HOME, ".gemini", "settings.json"), "gemini-cli");
-if (hay("qwen")) mcpServers(path.join(HOME, ".qwen", "settings.json"), "qwen");
 // Codex (TOML): agrega bloques [mcp_servers.x] que falten.
 if (hay("codex")) {
   const p = path.join(process.env.CODEX_HOME || path.join(HOME, ".codex"), "config.toml"); let s = existe(p) ? fs.readFileSync(p, "utf8") : "", n = 0;

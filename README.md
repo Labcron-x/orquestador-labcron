@@ -7,7 +7,7 @@
 **Tú pides el resultado en español. Claude lo divide en tareas, se las reparte a varias IAs que trabajan al mismo
 tiempo, revisa lo que entregan y te devuelve el trabajo terminado.**
 
-`8 agentes de IA` · `trabajo en paralelo` · `~10.000 millones de tokens gratis al mes con Labcron LLM` · `instalación en 2 comandos`
+`5 agentes de IA` · `trabajo en paralelo` · `~10.000 millones de tokens gratis al mes con Labcron LLM` · `instalación en 2 comandos`
 
 </div>
 
@@ -65,8 +65,8 @@ Y listo: Claude arma el plan, lanza a los agentes y te avisa cuando todo está i
 ```
 
 **Claude orquesta y los agentes de CLI hacen el trabajo.** Los agentes disponibles son Antigravity (`agy`), OpenCode,
-Gemini CLI, Qwen Code, Qoder, MiniMax Code (`mcode`), Codex y **Labcron LLM** (`labcron`, la cuota gratis de decenas de
-proveedores), y puedes agregar otros. Sirve para cualquier proyecto y para consultas sueltas. Más detalle en
+Gemini CLI, Codex y **Labcron LLM** (`labcron`, la cuota gratis de decenas de proveedores), y puedes agregar otros.
+Sirve para cualquier proyecto y para consultas sueltas. Más detalle en
 [Qué puedes orquestar](#qué-puedes-orquestar).
 
 ## Instalar (cada persona del equipo)
@@ -95,7 +95,7 @@ bash ~/.claude/skills/orquestar-agentes/instalar.sh
 
 | Opción | Qué agrega | Espacio aprox. |
 |---|---|---|
-| `--agentes "..."` | Elige los agentes en lugar de los dos por defecto: `agy opencode gemini-cli qwen qoder mcode codex`. `agy` no va por npm: el instalador avisa que lo bajes de la web de Antigravity | según el agente |
+| `--agentes "..."` | Elige los agentes en lugar de los dos por defecto: `agy opencode gemini-cli codex`. `agy` no va por npm: el instalador avisa que lo bajes de la web de Antigravity | según el agente |
 | `--documentos` | Librerías de Python (pypdf, python-docx, openpyxl, python-pptx, pandas, markitdown), pandoc y el MCP markitdown: los agentes leen y crean PDF, Word, Excel y PowerPoint | ~500 MB |
 | `--libreoffice` | Todo lo de `--documentos` más LibreOffice. Solo hace falta para pasar documentos a PDF y recalcular fórmulas de Excel; sin él, el agente entrega el archivo y anota lo que no pudo convertir | ~500 MB + ~800 MB |
 
@@ -107,8 +107,8 @@ bash ~/.claude/skills/orquestar-agentes/instalar.sh --documentos                
 Se puede correr varias veces (por ejemplo, para sumar una opción después): solo agrega lo que falta y respalda cada
 archivo que toca como `*.bak-orq`.
 
-Después inicia sesión una vez en cada CLI que instalaste: `gemini`, `codex login`, `agy`, `qodercli login`,
-`mcode login` (`qwen` solo con API key de pago). OpenCode con modelos `opencode/*` no lo pide.
+Después inicia sesión una vez en cada CLI que instalaste: `gemini`, `codex login`, `agy`. OpenCode con modelos
+`opencode/*` no lo pide.
 
 ### Activar Labcron LLM (cuota gratis que no se acaba)
 
@@ -146,7 +146,7 @@ revisa lo que entregan y te informa.
 
 | Qué | Quién lo hace | Ejemplo |
 |---|---|---|
-| **Programar**: implementar, corregir, refactorizar, escribir pruebas | agy, OpenCode, Qoder, MiniMax o Labcron, cada uno en su worktree; lo complejo, Codex. Claude valida e integra | `Agrega el login con Google y sus pruebas` |
+| **Programar**: implementar, corregir, refactorizar, escribir pruebas | agy, OpenCode o Labcron, cada uno en su worktree; lo complejo, Codex. Claude valida e integra | `Agrega el login con Google y sus pruebas` |
 | **Revisar código** sin tocar nada (modo lectura) | un agente distinto del que lo escribió, en solo lectura real | `Revisa el último cambio del carrito` |
 | **Probar en el navegador**: flujos, capturas, errores de consola, red, rendimiento, vista móvil | agy u OpenCode con Playwright y Chrome DevTools | `Revisa en móvil que el inicio no tenga errores de consola` |
 | **Trabajar en un sistema con tu usuario** (administradores, portales, formularios con login) | **Claude** con Chrome DevTools: abre una ventana, tú inicias sesión y él llena, guarda y verifica. Los agentes preparan en paralelo lo que no necesita sesión | `Carga en el administrador las carreras de chiclayo.json y verifica` |
@@ -166,7 +166,7 @@ revisa lo que entregan y te informa.
 ## Modo lectura y seguridad
 
 - Las tareas de revisión e investigación (`REV-*`, `INV-*` o `**Modo:** lectura`) arrancan en **solo lectura real**:
-  modo `plan` en agy, OpenCode, Gemini, Qwen y Qoder; sandbox `read-only` en Codex. Si el worktree cambia igual, el
+  modo `plan` en agy, OpenCode y Gemini; sandbox `read-only` en Codex. Si el worktree cambia igual, el
   resumen marca `ALERTA: modo lectura violado`.
 - Cada agente trabaja en su worktree con el **push bloqueado**; Claude revisa el diff antes de integrar.
 - Cada prompt lleva la marca `[orq-claude <repo>/<ID>]`: el vigilante solo detiene procesos de este orquestador y puede
@@ -241,7 +241,7 @@ Para crear otra: `bash scripts/nueva-skill.sh <nombre> "<cuándo usarla>"` y lue
 |---|---|
 | `SKILL.md` | Lo que lee Claude |
 | `ORQUESTACION.md` | Referencia: agentes, modelos, scripts, tipos de tarea, documentos, problemas |
-| `agentes/*.sh` | Un adaptador por CLI (`agy`, `opencode`, `gemini-cli`, `qwen`, `qoder`, `mcode`, `codex`, `labcron`) |
+| `agentes/*.sh` | Un adaptador por CLI (`agy`, `opencode`, `gemini-cli`, `codex`, `labcron`) |
 | `agentes/solo-lectura.txt` | Instrucción de solo lectura para los CLI sin modo plan |
 | `scripts/` | `orq`, lanzar, fondo, esperar, resumen, integrar, consumo, labcron-llm, configuración, verificación y pruebas |
 | `plantillas/` | `AGENTS.md`, `ESTADO.md`, tarea y esqueleto de skill |
@@ -250,8 +250,8 @@ Para crear otra: `bash scripts/nueva-skill.sh <nombre> "<cuándo usarla>"` y lue
 
 ## Créditos
 
-Basado en `claude-orquestador`. El modo lectura, el consumo, el trabajo en segundo plano y los adaptadores de Qoder y
-MiniMax vienen de [orquestar-codex](https://github.com/Labcron-x/orquestar-codex), inspirados en parte en
+Basado en `claude-orquestador`. El modo lectura, el consumo y el trabajo en segundo plano vienen de
+[orquestar-codex](https://github.com/Labcron-x/orquestar-codex), inspirados en parte en
 [delegate-skills](https://github.com/amElnagdy/delegate-skills) (MIT, Ahmed Mohammed).
 
 ## Contribuir

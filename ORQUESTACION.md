@@ -9,18 +9,14 @@ Cada agente es un adaptador en `agentes/<nombre>.sh`; `scripts/agentes.sh` muest
 | `agy` | Antigravity CLI | Google | código, UI, navegador | edita; comandos solo exactos de su lista → `AGY_FLAGS="--dangerously-skip-permissions"` (ignora su deny) |
 | `opencode` | `opencode` | ninguna (modelos `opencode/*` gratis) | comandos libres, pruebas, docs, investigación | todo salvo deny; `OPENCODE_FLAGS="--auto"` evita preguntas |
 | `gemini-cli` | `gemini` | Google (gratis) | contexto largo, reemplazo de agy | `auto_edit` → `GEMINI_CLI_APROBACION=yolo` |
-| `qwen` | `qwen` | API key de pago (la cuota gratis terminó en 2026-04) | código en paralelo | `auto` (clasificador) → `QWEN_APROBACION=yolo` |
-| `qoder` | `qodercli` | Qoder (`qodercli login`) | código y revisión con modo plan | `auto` → `QODER_PERMISOS` |
-| `mcode` | MiniMax Code | MiniMax (`mcode login`) | código; **sin sandbox** (smart aprueba escrituras y borrados) | no usar para lectura delicada |
 | `labcron` | `opencode` + router [Labcron LLM](https://github.com/Labcron-x/labcron-llmapi) local | keys gratis de proveedores (Groq, Cerebras, Google, OpenRouter...) en su panel | respaldo cuando los demás se quedan sin cuota: el router salta de proveedor en cada 429; se arranca solo | igual que `opencode` (`OPENCODE_FLAGS`) |
 | `codex` | `codex` | ChatGPT (pago) | **2.º en inteligencia tras Claude**: tareas complejas, depuración difícil, refactors grandes, revisión de lo delicado, documentos (plugins propios) | `workspace-write`: solo el worktree, sin red |
 
-Alias aceptados: `gemini`/`antigravity` → `agy`, `oc` → `opencode`, `gcli` → `gemini-cli`, `qodercli` → `qoder`,
-`minimax` → `mcode`, `freellm` → `labcron`.
+Alias aceptados: `gemini`/`antigravity` → `agy`, `oc` → `opencode`, `gcli` → `gemini-cli`, `freellm` → `labcron`.
 
 **Modo lectura** (`**Modo:** lectura`, o tareas `REV-*`/`INV-*`, o `ORQ_MODO=lectura`): cada adaptador arranca en solo
-lectura real (agy/OpenCode/Gemini/Qwen/Qoder en modo `plan`, Codex con sandbox `read-only`, MiniMax con
-`agentes/solo-lectura.txt`). Si el worktree cambia igual, el resumen marca `ALERTA: modo lectura violado`. La respuesta
+lectura real (agy/OpenCode/Gemini en modo `plan`, Codex con sandbox `read-only`). Si el worktree cambia igual, el
+resumen marca `ALERTA: modo lectura violado`. La respuesta
 final queda como reporte con commit. Cada prompt lleva la marca `[orq-claude <repo>/<ID>]`: el vigilante solo detiene
 procesos de este orquestador.
 Activar `labcron`: [guias/labcron-llm.md](guias/labcron-llm.md).
@@ -28,7 +24,7 @@ Activar `labcron`: [guias/labcron-llm.md](guias/labcron-llm.md).
 **Agregar otro agente** (Aider, Cursor CLI, Crush, Goose...): crea `agentes/<nombre>.sh` copiando uno existente.
 Define `BIN`, `MODELO_DEF`, `ESCALA`, `INSTALAR`, `LOGIN`, `FUERTE` y las funciones `agente_lanzar <prompt> <modelo>`,
 `agente_reintentar <prompt> <modelo> <sesión>` y `agente_modelos`. La salida va a un registro; `extraer.js` ya entiende
-JSON de agy, OpenCode, Gemini CLI, Qwen, Codex y el `stream-json` de Claude (si no, toma el texto final).
+JSON de agy, OpenCode, Gemini CLI, Codex y el `stream-json` de Claude (si no, toma el texto final).
 
 **Seguridad:** `lanzar.sh` deja el `pushurl` de cada remoto del worktree en `no-push://...`, así que un push falla
 aunque el agente corra cualquier comando, y `resumen.sh` marca **ALERTA** si lo intentó. Las reglas deny (git push,

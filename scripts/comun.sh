@@ -10,9 +10,7 @@ normalizar_agente() {
     gemini|antigravity) echo agy ;;
     oc) echo opencode ;;
     gcli|gemini_cli) echo gemini-cli ;;
-    qodercli|qoder-cli) echo qoder ;;
     freellm|freellmapi|labcron-llm) echo labcron ;;
-    minimax|minimax-code) echo mcode ;;
     *) echo "$1" ;;
   esac
 }

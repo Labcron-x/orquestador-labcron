@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Uso: lanzar.sh <agente> <ID> [modelo] [rama-base]
-#   agente: agy | opencode | gemini-cli | qwen | qoder | mcode | codex | labcron   (ver agentes.sh)
+#   agente: agy | opencode | gemini-cli | codex | labcron   (ver agentes.sh)
 #   modelo: vacío o "-" = el de por defecto del agente
 # Desde el repo. Para no bloquear, usa fondo.sh. Termina con el resumen del agente.
 # SETUP="cmd" reemplaza la instalación de dependencias; SETUP=: la salta.
