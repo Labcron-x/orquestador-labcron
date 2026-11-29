@@ -88,15 +88,15 @@ if (hay("opencode")) {
   // opciones o subcomandos que pueden ir en cualquier lugar → "*--force-reset*".
   const patron = c => c.startsWith("-") || c.includes("prisma") || c === "vercel" ? `*${c}*` : c.includes(" ") ? `${c}*` : `${c} *`;
   for (const c of DENY) { const k = patron(c); if (!j.permission.bash[k]) { j.permission.bash[k] = "deny"; n++; } }
-  // FreeLLMAPI (agente "freellm"): proveedor OpenAI-compatible local; la clave queda en el entorno, nunca en el archivo.
+  // Labcron LLM (agente "labcron"): router OpenAI-compatible local; la clave queda en el entorno, nunca en el archivo.
   j.provider = j.provider || {};
-  if (!j.provider.freellmapi) {
-    const base = (process.env.FREELLM_URL || "http://localhost:3001").replace(/\/+$/, "") + "/v1";
+  if (!j.provider.labcron) {
+    const base = (process.env.LABCRON_URL || "http://localhost:3001").replace(/\/+$/, "") + "/v1";
     const rutas = ["auto", "auto:fast", "auto:balanced", "auto:smart", "auto:reliable", "auto:coding"];
-    j.provider.freellmapi = {
-      npm: "@ai-sdk/openai-compatible", name: "FreeLLMAPI",
-      options: { baseURL: base, apiKey: "{env:FREELLMAPI_KEY}" },
-      models: Object.fromEntries(rutas.map(m => [m, { name: `FreeLLMAPI ${m}`, tool_call: true }])),
+    j.provider.labcron = {
+      npm: "@ai-sdk/openai-compatible", name: "Labcron LLM",
+      options: { baseURL: base, apiKey: "{env:LABCRON_KEY}" },
+      models: Object.fromEntries(rutas.map(m => [m, { name: `Labcron ${m}`, tool_call: true }])),
     };
     n++;
   }

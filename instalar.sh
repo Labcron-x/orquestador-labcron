@@ -2,7 +2,7 @@
 # Instala la skill orquestar-agentes para una persona del equipo. Se corre en su propia terminal (bash / Git Bash):
 #
 #   git clone <repo> ~/.claude/skills/orquestar-agentes
-#   bash ~/.claude/skills/orquestar-agentes/instalar.sh [--agentes "opencode gemini-cli qwen codex"] [--sin-programas]
+#   bash ~/.claude/skills/orquestar-agentes/instalar.sh [--agentes "opencode gemini-cli qwen codex labcron"] [--sin-programas]
 #
 # Hace: instala los CLI de agentes que falten, las librerías de documentos (Python) y LibreOffice/pandoc,
 # configura en cada CLI los MCP (Playwright, Chrome DevTools, markitdown, Context7), las reglas deny y la skill de documentos,
@@ -37,6 +37,7 @@ for a in $AGENTES; do
     gemini-cli) falta gemini && npm i -g @google/gemini-cli ;;
     qwen)       falta qwen && npm i -g @qwen-code/qwen-code ;;
     codex)      falta codex && npm i -g @openai/codex ;;
+    labcron)    bash "$DIR_SKILL/scripts/labcron-llm.sh" instalar ;;
     agy)        falta agy && falta agy.exe && echo "agy: instala Antigravity CLI desde la web de Google Antigravity (no va por npm)." ;;
     *) echo "No sé instalar '$a': agrega su adaptador en agentes/$a.sh." ;;
   esac

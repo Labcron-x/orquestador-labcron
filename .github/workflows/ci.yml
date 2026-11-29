@@ -1,7 +1,7 @@
 name: Validación del orquestador
 
 # Todo cambio entra por PR a main. Este pipeline debe quedar en verde para integrar.
-# Runner self-hosted en el servidor OCI (/home/opc/actions-runner-orquestador, etiqueta "orquestador").
+# Corre en los runners de GitHub (ubuntu-latest): no depende de ningún servidor propio.
 on:
   pull_request:
     branches: [main]
@@ -21,26 +21,22 @@ jobs:
   # 1. Detección de secretos: la skill se clona en el equipo de cada persona.
   gitleaks:
     name: Gitleaks (Secret Scanning)
-    runs-on: [self-hosted, orquestador]
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout del repositorio
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      # Runner self-hosted compartido: una ejecución cortada deja /tmp/gitleaks.tmp y la acción falla.
-      - name: Limpiar descarga previa de Gitleaks
-        run: rm -f /tmp/gitleaks.tmp
-
+      # Imagen oficial de Gitleaks: no pide licencia (la acción sí, en repos de organizaciones).
       - name: Ejecutar Gitleaks
-        uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          docker run --rm -v "$PWD:/repo" --entrypoint sh zricethezav/gitleaks:latest             -c 'git config --global --add safe.directory /repo && gitleaks git /repo --redact --verbose'
 
   # 2. Sintaxis y errores de los scripts (bash y Node).
   scripts:
     name: Scripts (bash, ShellCheck, Node)
-    runs-on: [self-hosted, orquestador]
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout del repositorio
         uses: actions/checkout@v4
@@ -49,7 +45,6 @@ jobs:
         run: |
           for f in instalar.sh scripts/*.sh agentes/*.sh; do bash -n "$f" || exit 1; done
 
-      # En Docker, igual que Semgrep en ucvmas: no hace falta instalar ShellCheck en el servidor.
       - name: ShellCheck (solo errores)
         run: |
           docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:stable \
@@ -62,7 +57,7 @@ jobs:
   # 3. La skill carga: frontmatter válido y cada adaptador define lo que piden los scripts.
   skill:
     name: Estructura de la skill
-    runs-on: [self-hosted, orquestador]
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout del repositorio
         uses: actions/checkout@v4
@@ -73,7 +68,7 @@ jobs:
           grep -q '^name: orquestar-agentes$' SKILL.md
           grep -q '^description: ' SKILL.md
 
-      # Sin -e: los adaptadores hacen BIN=$(command -v <cli>) y el servidor no tiene los CLI instalados.
+      # Sin -e: los adaptadores hacen BIN=$(command -v <cli>) y el runner no tiene los CLI instalados.
       - name: Adaptadores de agentes
         run: |
           set +e

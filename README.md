@@ -10,9 +10,9 @@ revisar archivos).
 Requisitos: git, Node.js, Python 3 y bash (en Windows, Git Bash).
 
 ```bash
-git clone https://github.com/NemiasVasquez/claude-orquestador.git ~/.claude/skills/orquestar-agentes
+git clone https://github.com/Labcron-x/oquestado-labcron.git ~/.claude/skills/orquestar-agentes
 bash ~/.claude/skills/orquestar-agentes/instalar.sh
-# opciones: --agentes "opencode gemini-cli qwen codex"   --sin-programas
+# opciones: --agentes "opencode gemini-cli qwen codex labcron"   --sin-programas
 ```
 
 El instalador hace esto:
@@ -28,9 +28,9 @@ El instalador hace esto:
 
 Respalda cada archivo que toca como `*.bak-orq` y se puede correr varias veces.
 
-**Más cuota gratis con FreeLLMAPI (agente `freellm`):** un servidor local que junta los niveles gratis de decenas de
-proveedores tras un solo endpoint y cambia de proveedor cuando uno se agota. Corre `bash scripts/freellm.sh` y sigue
-los pasos que imprime (instalar la app, agregar keys gratis, poner `FREELLMAPI_KEY` en tu config).
+**Cuota gratis que no se acaba con Labcron LLM (agente `labcron`):** un router local que junta los niveles gratis de
+decenas de proveedores y cambia de proveedor cuando uno se agota. Se activa en 5 pasos:
+[guias/labcron-llm.md](guias/labcron-llm.md) (empieza con `bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh instalar`).
 
 Después inicia sesión una vez en cada CLI (`gemini`, `codex login`, `agy`; `qwen` solo con API key de pago). OpenCode con modelos
 `opencode/*` no lo pide.
