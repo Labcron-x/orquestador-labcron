@@ -22,3 +22,15 @@ fi
 
 # MCP y reglas de los agentes del CLI: idempotente, solo agrega lo que falte.
 command -v node >/dev/null 2>&1 && node "$DIR_SKILL/scripts/configurar-agentes.js" "$DIR_SKILL" >/dev/null
+
+# Labcron LLM: si el router está instalado, lo arranca (si está apagado) y abre su panel en el navegador.
+# Para no abrir el panel: LABCRON_PANEL=0 en el entorno o en tu config personal.
+LLM_DIR=${LABCRON_LLM_DIR:-$HOME/labcron-llmapi}
+if [ -f "$LLM_DIR/server/dist/index.js" ]; then
+  panel=${LABCRON_PANEL:-$(sed -nE 's/^LABCRON_PANEL="?([^"]*)"?.*/\1/p' "$HOME/.config/orquestar-agentes/config" 2>/dev/null | tail -1)}
+  if [ "${panel:-1}" = 0 ]; then
+    bash "$DIR_SKILL/scripts/labcron-llm.sh" iniciar
+  else
+    bash "$DIR_SKILL/scripts/labcron-llm.sh" panel
+  fi
+fi

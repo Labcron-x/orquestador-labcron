@@ -13,7 +13,7 @@ solo la sección que necesites.
 desde PowerShell `~` no se expande y `bash` puede ser el de WSL) y escribe la ruta completa en cada llamada: las
 variables no pasan de una llamada a otra. Entrada única opcional: `bash $S/scripts/orq.sh <comando> [args]`
 (`orq lanzar`, `orq integrar`, `orq consumo`...). Al empezar la sesión corre `bash $S/scripts/actualizar.sh` (git pull de la
-skill e instala los MCP nuevos; si dice "reinicia Claude Code", avísale al usuario). Luego, antes del primer reparto,
+skill, instala los MCP nuevos y, si Labcron LLM está instalado, lo arranca y abre su panel; si dice "reinicia Claude Code", avísale al usuario). Luego, antes del primer reparto,
 corre `bash $S/scripts/agentes.sh`:
 dice qué agentes están instalados, sus modelos y para qué es fuerte cada uno. Para `labcron`, el estado y lo que falta
 lo da `bash $S/scripts/labcron-llm.sh` (cuenta del panel, keys de proveedores y clave los hace el usuario:
