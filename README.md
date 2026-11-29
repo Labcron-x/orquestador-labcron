@@ -13,7 +13,7 @@ Sirve para cualquier proyecto (código, pruebas de navegador, documentos, market
 Requisitos: git, Node.js y bash (en Windows, Git Bash). Python 3 solo si usas `--documentos` o `--libreoffice`.
 
 ```bash
-git clone https://github.com/Labcron-x/oquestado-labcron.git ~/.claude/skills/orquestar-agentes
+git clone https://github.com/Labcron-x/orquestador-labcron.git ~/.claude/skills/orquestar-agentes
 bash ~/.claude/skills/orquestar-agentes/instalar.sh
 ```
 

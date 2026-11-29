@@ -4,10 +4,10 @@
 #   bash instalar-runner.sh <token-de-registro>
 # El token de registro (dura 1 hora) sale de GitHub → repo → Settings → Actions → Runners → New self-hosted runner,
 # o de: curl -X POST -H "Authorization: Bearer <PAT>" \
-#         https://api.github.com/repos/Labcron-x/oquestado-labcron/actions/runners/registration-token
+#         https://api.github.com/repos/Labcron-x/orquestador-labcron/actions/runners/registration-token
 set -euo pipefail
 TOKEN=${1:?Uso: instalar-runner.sh <token-de-registro>}
-REPO_URL=${REPO_URL:-https://github.com/Labcron-x/oquestado-labcron}
+REPO_URL=${REPO_URL:-https://github.com/Labcron-x/orquestador-labcron}
 ETIQUETA=${ETIQUETA:-orquestador}
 DIR=${DIR:-$HOME/actions-runner-$ETIQUETA}
 
