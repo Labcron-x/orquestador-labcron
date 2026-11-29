@@ -123,6 +123,12 @@ agota. El instalador ya lo deja corriendo en http://localhost:3001; falta lo que
 
 Guía completa: [guias/labcron-llm.md](guias/labcron-llm.md).
 
+### ¿Se acabaron los tokens de Claude? Sigue sin perder la conversación
+
+En el panel, sección **Orquestador**: con suscripción, pulsa **Seguir con Labcron** en la conversación que estabas
+haciendo (o escribe `claude-labcron --continue` en la carpeta del proyecto) y sigues con los modelos gratis, con todo el
+historial. Con API key de Anthropic, **Claude primero** lo hace automático: Claude mientras haya saldo, gratis después.
+
 ## Usar
 
 En Claude Code:
@@ -205,6 +211,7 @@ Claude los corre solo; tú también puedes. Entrada única: `bash ~/.claude/skil
 | `consultar` | Pregunta suelta sin repo |
 | `consumo` | Telemetría de tokens |
 | `labcron-llm` | Router Labcron LLM: instalar, iniciar, detener, panel, clave, prueba, actualizar |
+| `claude-labcron` | Claude Code con los modelos del router (`--continue` sigue la última conversación) |
 | `esperar` / `esperar-gh` | Esperas con plazo (CI, deploy) |
 | `verificar` | Verificación local de la skill |
 

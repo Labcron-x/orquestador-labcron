@@ -2,7 +2,7 @@
 # Entrada única de la skill. Conserva los argumentos y el código del comando.
 DIR_SCRIPTS=$(cd "$(dirname "$0")" && pwd)
 case ${1:-} in
-  actualizar|agentes|guardar|integrar|lanzar|reintentar|resumen|consumo|limpiar|consultar|fondo|esperar-fondo|esperar|esperar-gh|verificar|nueva-skill|instalar-skills|labcron-llm)
+  actualizar|agentes|guardar|integrar|lanzar|reintentar|resumen|consumo|limpiar|consultar|fondo|esperar-fondo|esperar|esperar-gh|verificar|nueva-skill|instalar-skills|labcron-llm|claude-labcron)
     comando=$1; shift
     exec bash "$DIR_SCRIPTS/$comando.sh" "$@"
     ;;

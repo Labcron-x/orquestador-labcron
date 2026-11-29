@@ -72,6 +72,20 @@ bash ~/.claude/skills/orquestar-agentes/scripts/consultar.sh labcron "<pregunta>
 Modelos (rutas del router): `labcron/auto:balanced` (por defecto: equilibra fiabilidad, velocidad e inteligencia), `auto:reliable`, `auto:fast`, `auto:smart` (el más capaz, pero se agota antes),
 y `auto:coding` (un perfil que puedes crear en el panel). En un reintento, `+` sube al siguiente modo.
 
+## Si se acaban los tokens de Claude
+
+En el panel, sección **Orquestador** (http://localhost:3001/orquestador):
+
+- **Suscripción Pro/Max:** elige la conversación que estabas haciendo y pulsa **Seguir con Labcron**. Se abre en una
+  terminal nueva la **misma conversación, con todo su historial**, usando los modelos gratis del router. También puedes
+  escribir en la carpeta del proyecto: `claude-labcron --continue`.
+- **API key de Anthropic:** pega tu `sk-ant-…` y los modelos de Claude que usas, y pulsa **Activar Claude primero**.
+  Desde entonces abre Claude Code con `claude-labcron`: responde Claude mientras haya saldo y, cuando se acaba, el
+  router salta solo a los gratis en la misma petición, sin perder la conversación.
+
+`claude-labcron` queda instalado como comando global (Git Bash, PowerShell y cmd) con `labcron-llm.sh instalar`,
+`configurar` o `comando`. Los modelos gratis piensan peor que Claude: úsalos para terminar lo que estabas haciendo.
+
 ## Comandos
 
 | Comando (`labcron-llm.sh ...`) | Qué hace |
@@ -83,7 +97,8 @@ y `auto:coding` (un perfil que puedes crear en el panel). En un reintento, `+` s
 | `clave <clave>` | Guarda la clave unificada (la comprueba antes) |
 | `prueba` | Estado y una llamada real al router |
 | `actualizar` | Trae la última versión del router, la compila y lo reinicia |
-| `configurar` | Agrega el proveedor `labcron` a OpenCode |
+| `configurar` | Agrega el proveedor `labcron` a OpenCode e instala el comando `claude-labcron` |
+| `comando` | Instala solo el comando global `claude-labcron` |
 
 Config opcional en `~/.config/orquestar-agentes/config`: `LABCRON_URL` (por defecto `http://localhost:3001`),
 `LABCRON_LLM_DIR` (por defecto `~/labcron-llmapi`), `LABCRON_LLM_REPO`, `LABCRON_MODELO` y `LABCRON_ESCALA`.

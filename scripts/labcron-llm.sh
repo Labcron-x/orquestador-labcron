@@ -120,7 +120,22 @@ guardar_clave() {
   echo "Clave guardada en $CONFIG"
 }
 
-configurar() { LABCRON_URL=$URL node_cualquiera "$DIR_SCRIPTS/configurar-agentes.js" "$DIR_SKILL"; }
+configurar() { LABCRON_URL=$URL node_cualquiera "$DIR_SCRIPTS/configurar-agentes.js" "$DIR_SKILL"; instalar_comando; }
+
+# Comando global "claude-labcron" (bash y Windows) en la carpeta de binarios globales de npm, que ya está en el PATH.
+instalar_comando() {
+  local bin; bin=$(npm prefix -g 2>/dev/null) || return 0
+  [ -n "$WIN" ] || bin="$bin/bin"
+  [ -d "$bin" ] || return 0
+  printf '#!/usr/bin/env bash\nexec bash "%s" "$@"\n' "$DIR_SCRIPTS/claude-labcron.sh" > "$bin/claude-labcron" && chmod +x "$bin/claude-labcron"
+  if [ -n "$WIN" ]; then
+    # bin\bash.exe de Git (no usr\bin\bash.exe): arma el PATH con las utilidades de Git aunque se llame desde cmd o PowerShell.
+    local gb; gb="$(cygpath -w /)\\bin\\bash.exe"
+    [ -f "$(cygpath -u "$gb")" ] || gb=$(cygpath -w "$(command -v bash)")
+    printf '@echo off\r\n"%s" "%s" %%*\r\n' "$gb" "$(cygpath -w "$DIR_SCRIPTS/claude-labcron.sh")" > "$bin/claude-labcron.cmd"
+  fi
+  echo "Comando claude-labcron instalado en $bin"
+}
 
 instalar() {
   command -v git >/dev/null || { echo "Falta git"; return 1; }
@@ -220,6 +235,7 @@ case "${1:-}" in
          echo "Abriendo $URL"; abrir "$URL/?v=$(date +%s)" ;;
   clave) guardar_clave "${2:-}" ;;
   configurar) configurar ;;
+  comando) instalar_comando ;;
   actualizar) actualizar ;;
   prueba) estado prueba ;;
   ""|estado) estado ;;
