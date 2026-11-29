@@ -9,6 +9,7 @@ normalizar_agente() {
   case $1 in
     gemini|antigravity) echo agy ;;
     oc) echo opencode ;;
+    freellm|freellmapi|labcron-llm) echo labcron ;;
     gcli|gemini_cli) echo gemini-cli ;;
     *) echo "$1" ;;
   esac
@@ -84,8 +85,8 @@ vigilar_agente() {  # <pid> <registro> [bytes previos: solo se revisa lo que esc
   local previo=-1 quietos=0 t=0 tam motivo=""
   while kill -0 "$pid" 2>/dev/null; do
     sleep 15; t=$((t + 15))
-    if tail -c +"$desde" "$log" 2>/dev/null | grep -qiE "out of credits|quota exceeded|quota reached|RESOURCE_EXHAUSTED|insufficient_quota|usage limit"; then
-      motivo="bloqueo conocido: $(tail -c +"$desde" "$log" | grep -oiE "out of credits|quota exceeded|quota reached|RESOURCE_EXHAUSTED|insufficient_quota|usage limit" | head -1)"
+    if tail -c +"$desde" "$log" 2>/dev/null | grep -qiE "out of credits|quota exceeded|quota reached|RESOURCE_EXHAUSTED|insufficient_quota|usage limit|All models exhausted"; then
+      motivo="bloqueo conocido: $(tail -c +"$desde" "$log" | grep -oiE "out of credits|quota exceeded|quota reached|RESOURCE_EXHAUSTED|insufficient_quota|usage limit|All models exhausted" | head -1)"
     elif [ $t -ge "$seg" ]; then
       t=0; tam=$(wc -c < "$log" 2>/dev/null || echo 0)
       if [ "$tam" -eq "$previo" ]; then quietos=$((quietos + 1)); else quietos=0; fi

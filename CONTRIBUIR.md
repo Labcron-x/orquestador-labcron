@@ -49,7 +49,7 @@ Mismo servidor OCI y misma convención que ucvmas: carpeta `/home/opc/actions-ru
    `--token`; dura una hora).
 2. En el servidor, como `opc`:
    ```bash
-   curl -fsSLO https://raw.githubusercontent.com/NemiasVasquez/claude-orquestador/main/deploy/runner/instalar-runner.sh
+   curl -fsSLO https://raw.githubusercontent.com/Labcron-x/oquestado-labcron/main/deploy/runner/instalar-runner.sh
    bash instalar-runner.sh <token-de-registro>
    ```
 3. El runner aparece como *Idle* en Settings → Actions → Runners.

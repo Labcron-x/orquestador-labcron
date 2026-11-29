@@ -10,10 +10,11 @@ Cada agente es un adaptador en `agentes/<nombre>.sh`; `scripts/agentes.sh` muest
 | `opencode` | `opencode` | ninguna (modelos `opencode/*` gratis) | comandos libres, pruebas, docs, investigación | todo salvo deny; `OPENCODE_FLAGS="--auto"` evita preguntas |
 | `gemini-cli` | `gemini` | Google (gratis) | contexto largo, reemplazo de agy | `auto_edit` → `GEMINI_CLI_APROBACION=yolo` |
 | `qwen` | `qwen` | API key de pago (la cuota gratis terminó en 2026-04) | código en paralelo | `auto` (clasificador) → `QWEN_APROBACION=yolo` |
-| `freellm` | `opencode` + servidor [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi) local | keys gratis de proveedores (Groq, Cerebras, Google, OpenRouter...) en su panel | respaldo cuando los demás se quedan sin cuota: el router salta de proveedor en cada 429 | igual que `opencode` (`OPENCODE_FLAGS`) |
+| `labcron` | `opencode` + router [Labcron LLM](https://github.com/Labcron-x/labcron-llmapi) local | keys gratis de proveedores (Groq, Cerebras, Google, OpenRouter...) en su panel | respaldo cuando los demás se quedan sin cuota: el router salta de proveedor en cada 429; se arranca solo | igual que `opencode` (`OPENCODE_FLAGS`) |
 | `codex` | `codex` | ChatGPT (pago) | **2.º en inteligencia tras Claude**: tareas complejas, depuración difícil, refactors grandes, revisión de lo delicado, documentos (plugins propios) | `workspace-write`: solo el worktree, sin red |
 
-Alias aceptados: `gemini`/`antigravity` → `agy`, `oc` → `opencode`, `gcli` → `gemini-cli`.
+Alias aceptados: `gemini`/`antigravity` → `agy`, `oc` → `opencode`, `gcli` → `gemini-cli`, `freellm` → `labcron`.
+Activar `labcron`: [guias/labcron-llm.md](guias/labcron-llm.md).
 
 **Agregar otro agente** (Aider, Cursor CLI, Crush, Goose...): crea `agentes/<nombre>.sh` copiando uno existente.
 Define `BIN`, `MODELO_DEF`, `ESCALA`, `INSTALAR`, `LOGIN`, `FUERTE` y las funciones `agente_lanzar <prompt> <modelo>`,
@@ -59,7 +60,7 @@ Desde el repo. En `..` quedan `wt-<repo>-<ID>/` y `<repo>-<ID>.{jsonl,meta,setup
 | `resumen.sh <ID>` | Respuesta final, denegadas, ALERTA de push, errores, commits, diff, sin commit, reporte |
 | `reintentar.sh <ID> "<msg>" [modelo\|+\|-] [agente]` | Misma conversación (o agente nuevo en el mismo worktree), commit y resumen |
 | `limpiar.sh <ID>` | Quita worktree, rama y registros (`FORZAR=1` si no está integrada) |
-| `freellm.sh [prueba\|configurar]` | Estado de FreeLLMAPI (servidor, clave, modelos listos, OpenCode), guía de lo que falta, prueba real y alta del proveedor en OpenCode |
+| `labcron-llm.sh [instalar\|iniciar\|detener\|panel\|clave\|prueba\|actualizar\|configurar]` | Router Labcron LLM: instalación completa, arranque en segundo plano, estado, clave y prueba real |
 | `consultar.sh <agente> "<pregunta>" [modelo\|-] [archivos]` | Consulta sin repo en una carpeta temporal; imprime solo la respuesta |
 
 ## 4. Tipos de tarea
