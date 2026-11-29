@@ -1,12 +1,73 @@
-# orquestador Labcron (orquestar-agentes)
+<div align="center">
 
-Skill de Claude Code: **Claude orquesta y los agentes de CLI hacen el trabajo**, para gastar menos tokens de Claude y
-trabajar en paralelo. Los agentes son Antigravity (`agy`), OpenCode, Gemini CLI, Qwen Code, Qoder, MiniMax Code
-(`mcode`), Codex y **Labcron LLM** (`labcron`, cuota gratis de decenas de proveedores), u otro que agregues. Claude
-piensa, reparte, valida e integra; los agentes trabajan, varios a la vez, cada uno en su copia del repo.
+# Orquestador Labcron
 
-Sirve para cualquier proyecto (código, pruebas de navegador, documentos, marketing) y para consultas sueltas
-(investigar, resumir, revisar archivos). Detalle en [Qué puedes orquestar](#qué-puedes-orquestar).
+### Un equipo de IAs trabajando para ti, con Claude como jefe de proyecto.
+
+**Tú pides el resultado en español. Claude lo divide en tareas, se las reparte a varias IAs que trabajan al mismo
+tiempo, revisa lo que entregan y te devuelve el trabajo terminado.**
+
+`8 agentes de IA` · `trabajo en paralelo` · `~10.000 millones de tokens gratis al mes con Labcron LLM` · `instalación en 2 comandos`
+
+</div>
+
+---
+
+## ¿Por qué usarlo?
+
+| Sin orquestador | Con Orquestador Labcron |
+|---|---|
+| Una sola IA hace todo, paso a paso | **Varias IAs trabajan a la vez**, cada una en su propia copia del proyecto |
+| Se acaba la cuota y te quedas esperando | **Nunca te quedas sin IA:** si una se agota, el trabajo pasa a otra, y con Labcron LLM tienes decenas de proveedores gratis de respaldo |
+| Gastas los tokens caros de Claude en trabajo rutinario | **Claude solo piensa y revisa.** El trabajo pesado lo hacen agentes gratuitos o más baratos |
+| Tienes que revisar todo tú | **Claude valida cada entrega** antes de integrarla: pruebas, cambios y reportes |
+| Miedo a que la IA rompa algo o publique sin permiso | **Seguro por diseño:** los agentes no pueden subir código ni publicar, y las revisiones corren en solo lectura |
+
+## ¿Qué puede hacer por ti?
+
+- 💻 **Programar:** nuevas funciones, correcciones y pruebas, en paralelo.
+- 🔍 **Revisar código** sin tocar nada, con una IA distinta de la que lo escribió.
+- 🌐 **Probar tu web** en el navegador: flujos, errores, rendimiento y vista móvil.
+- 🧑‍💼 **Trabajar en sistemas con tu usuario:** llenar formularios y cargar datos en administradores. Tú inicias sesión; la IA nunca ve tu contraseña.
+- 📄 **Documentos:** Word, Excel, PowerPoint y PDF.
+- 🔎 **Investigar:** comparar opciones, resumir y leer documentación.
+- 🎨 **Marketing:** imágenes, posts, anuncios, videos, noticias con SEO y reportes de métricas. Nada se publica sin tu aprobación.
+
+## Empieza en 2 comandos
+
+```bash
+git clone https://github.com/Labcron-x/orquestador-labcron.git ~/.claude/skills/orquestar-agentes
+bash ~/.claude/skills/orquestar-agentes/instalar.sh
+```
+
+Luego, en Claude Code:
+
+```
+/orquestar-agentes Agrega el login con Google y sus pruebas
+```
+
+Y listo: Claude arma el plan, lanza a los agentes y te avisa cuando todo está integrado.
+
+---
+
+## Cómo funciona
+
+```
+              Tú ──▶ "Haz X"
+                       │
+                 ┌─────▼─────┐
+                 │  Claude   │  piensa, divide, revisa e integra
+                 └─────┬─────┘
+       ┌───────┬───────┼───────┬────────┐
+       ▼       ▼       ▼       ▼        ▼
+     agy  OpenCode  Gemini   Codex   Labcron LLM ──▶ Groq · Google · Cerebras · OpenRouter · ...
+       (cada uno en su copia del proyecto, al mismo tiempo)
+```
+
+**Claude orquesta y los agentes de CLI hacen el trabajo.** Los agentes disponibles son Antigravity (`agy`), OpenCode,
+Gemini CLI, Qwen Code, Qoder, MiniMax Code (`mcode`), Codex y **Labcron LLM** (`labcron`, la cuota gratis de decenas de
+proveedores), y puedes agregar otros. Sirve para cualquier proyecto y para consultas sueltas. Más detalle en
+[Qué puedes orquestar](#qué-puedes-orquestar).
 
 ## Instalar (cada persona del equipo)
 
