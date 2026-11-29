@@ -20,6 +20,12 @@ ORQ_CONSULTA="opencode"       # preguntas sin repo (consultar.sh)
 # QWEN_ESCALA=""
 # CODEX_MODELO="@high"         # <modelo>@<esfuerzo>; sin modelo = el de ~/.codex/config.toml
 # CODEX_ESCALA="@high @xhigh"
+# FREELLM_MODELO="freellmapi/auto:smart"   # auto | auto:fast | auto:balanced | auto:smart | auto:reliable | auto:<perfil>
+# FREELLM_ESCALA="freellmapi/auto:fast freellmapi/auto:balanced freellmapi/auto:smart freellmapi/auto:reliable"
+
+# ── FreeLLMAPI (agente "freellm"): guía y prueba con scripts/freellm.sh ───────────
+# FREELLM_URL="http://localhost:3001"
+# FREELLMAPI_KEY="freellmapi-..."           # clave unificada del panel (Keys). Este archivo es tuyo: no lo subas.
 
 # ── Permisos (decisión de cada persona) ───────────────────────────────────────────
 # Por defecto los agentes editan archivos pero piden permiso para comandos, y en modo

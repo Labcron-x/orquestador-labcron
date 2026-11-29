@@ -28,6 +28,10 @@ El instalador hace esto:
 
 Respalda cada archivo que toca como `*.bak-orq` y se puede correr varias veces.
 
+**Más cuota gratis con FreeLLMAPI (agente `freellm`):** un servidor local que junta los niveles gratis de decenas de
+proveedores tras un solo endpoint y cambia de proveedor cuando uno se agota. Corre `bash scripts/freellm.sh` y sigue
+los pasos que imprime (instalar la app, agregar keys gratis, poner `FREELLMAPI_KEY` en tu config).
+
 Después inicia sesión una vez en cada CLI (`gemini`, `codex login`, `agy`; `qwen` solo con API key de pago). OpenCode con modelos
 `opencode/*` no lo pide.
 

@@ -14,7 +14,8 @@ desde PowerShell `~` no se expande y `bash` puede ser el de WSL) y escribe la ru
 variables no pasan de una llamada a otra. Al empezar la sesión corre `bash $S/scripts/actualizar.sh` (git pull de la
 skill e instala los MCP nuevos; si dice "reinicia Claude Code", avísale al usuario). Luego, antes del primer reparto,
 corre `bash $S/scripts/agentes.sh`:
-dice qué agentes están instalados, sus modelos y para qué es fuerte cada uno. Si falta alguno, dile al usuario
+dice qué agentes están instalados, sus modelos y para qué es fuerte cada uno. Para `freellm`, el estado y lo que falta
+lo da `bash $S/scripts/freellm.sh` (los pasos que piden cuenta los hace el usuario). Si falta alguno, dile al usuario
 el comando de instalación y el login que imprime (no los corras tú: piden cuenta).
 Para pruebas de navegador
 que miden consola, red o rendimiento, los agentes usan el MCP `chrome-devtools`; para recorrer flujos, `playwright`.
@@ -48,7 +49,7 @@ agente para lo complejo; lo rutinario va a los gratuitos para no gastar la cuota
 | En paralelo: comandos libres, migraciones, pruebas, documentos, docs | `opencode` (`ORQ_PARALELO`) |
 | Revisión cruzada del diff de otro agente (`REV-<ID>`, sin editar código) | `opencode` (`ORQ_REVISA`); `codex` si es delicado o complejo |
 | Consultas e investigación | `opencode` con Tavily/Context7 (`ORQ_CONSULTA`) |
-| Se acabó la cuota o están ocupados | `gemini-cli`, `qwen` (`codex` solo si es complejo) |
+| Se acabó la cuota o están ocupados | `freellm` (FreeLLMAPI: rota entre decenas de proveedores gratis), `gemini-cli`, `qwen` (`codex` solo si es complejo) |
 
 - Claude define **antes** los contratos compartidos (tipos, API, esquema) y nunca deja dos tareas en paralelo tocando
   los mismos archivos. Lo delicado (dinero, auth, seguridad, datos personales, migraciones) lo revisa Claude a fondo.
