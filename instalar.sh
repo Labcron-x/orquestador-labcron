@@ -2,25 +2,25 @@
 # Instala la skill orquestar-agentes para una persona del equipo. Se corre en su propia terminal (bash / Git Bash):
 #
 #   git clone <repo> ~/.claude/skills/orquestar-agentes
-#   bash ~/.claude/skills/orquestar-agentes/instalar.sh [--agentes "agy opencode gemini-cli qwen qoder mcode codex"] [--documentos] [--libreoffice] [--sin-labcron]
+#   bash ~/.claude/skills/orquestar-agentes/instalar.sh [--agentes "agy opencode gemini-cli qwen qoder mcode codex"] [--documentos] [--libreoffice]
 #
 # Hace: instala los CLI de agentes que falten; con --documentos, las librerías de Python y pandoc (~500 MB);
 # con --libreoffice, además LibreOffice (~800 MB más: pasar a PDF y recalcular Excel). Luego
 # configura en cada CLI los MCP (Playwright, Chrome DevTools, markitdown, Context7), las reglas deny y la skill de documentos,
-# crea tu config personal e instala y arranca el router Labcron LLM (agente "labcron", cuota gratis). Respalda cada archivo que toca como *.bak-orq. Se puede correr varias veces.
+# crea tu config personal e instala y arranca siempre el router Labcron LLM (obligatorio; si falla, termina con error). Respalda cada archivo que toca como *.bak-orq. Se puede correr varias veces.
 set -u
 DIR_SKILL=$(cd "$(dirname "$0")" && pwd)
 AGENTES="opencode gemini-cli"
 DOCUMENTOS=0
 LIBREOFFICE=0
-LABCRON=1
+LABCRON_ERROR=0
 while [ $# -gt 0 ]; do
   case $1 in
     --agentes) AGENTES=$2; shift 2 ;;
     --documentos) DOCUMENTOS=1; shift ;;
     --libreoffice) DOCUMENTOS=1; LIBREOFFICE=1; shift ;;
     --sin-programas) shift ;;  # antiguo: ahora los programas de documentos son opcionales por defecto
-    --sin-labcron) LABCRON=0; shift ;;
+    --sin-labcron) echo "AVISO: --sin-labcron ya no existe; Labcron LLM es obligatorio"; shift ;;
     *) echo "Opción desconocida: $1"; exit 2 ;;
   esac
 done
@@ -58,7 +58,7 @@ for a in $AGENTES; do
     codex)      falta codex && npm i -g @openai/codex ;;
     qoder)      falta qodercli && npm i -g @qoder-ai/qodercli ;;
     mcode)      { [ -x "${MCODE_CLI:-$HOME/.minimax-code/bin/mcode}" ] || ! falta "${MCODE_CLI:-mcode}"; } || npm i -g @minimax-ai/code ;;
-    labcron)    ;;  # se instala en su propio paso (por defecto; --sin-labcron lo salta)
+    labcron)    ;;  # se instala siempre en su propio paso (obligatorio)
     agy)        falta agy && falta agy.exe && echo "agy: instala Antigravity CLI desde la web de Google Antigravity (no va por npm)." ;;
     *) echo "No sé instalar '$a': agrega su adaptador en agentes/$a.sh." ;;
   esac
@@ -90,10 +90,11 @@ if [ -f "$CONFIG" ]; then echo "Ya existe: $CONFIG"
 else mkdir -p "$(dirname "$CONFIG")" && cp "$DIR_SKILL/config.ejemplo" "$CONFIG" && echo "Creada: $CONFIG (revisa la sección de permisos)"; fi
 command -v setx >/dev/null && setx PYTHONUTF8 1 >/dev/null 2>&1
 
-if [ $LABCRON = 1 ]; then
-  paso "Router Labcron LLM (agente labcron: decenas de proveedores gratis tras un solo endpoint)"
-  if bash "$DIR_SKILL/scripts/labcron-llm.sh" instalar; then LABCRON_OK=1
-  else echo "AVISO: el router no quedó listo. Reintenta luego con: bash $DIR_SKILL/scripts/labcron-llm.sh instalar"; fi
+paso "Router Labcron LLM (obligatorio: decenas de proveedores gratis tras un solo endpoint)"
+if bash "$DIR_SKILL/scripts/labcron-llm.sh" instalar; then LABCRON_OK=1
+else
+  LABCRON_ERROR=1
+  echo "ERROR: el router no quedó listo. Reintenta con: bash $DIR_SKILL/scripts/labcron-llm.sh instalar"
 fi
 
 paso "Skills del equipo (skills/*)"
@@ -133,3 +134,4 @@ Guía: $DIR_SKILL/guias/labcron-llm.md
 EOF
   bash "$DIR_SKILL/scripts/labcron-llm.sh" panel >/dev/null 2>&1
 fi
+if [ "$LABCRON_ERROR" = 1 ]; then exit 1; fi

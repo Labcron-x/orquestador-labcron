@@ -85,7 +85,7 @@ bash ~/.claude/skills/orquestar-agentes/instalar.sh
   publicación y despliegues.
 - En Claude Code (todos tus proyectos): el MCP `chrome-devtools`, y una línea en `~/.claude/CLAUDE.md` para que Claude
   use la skill siempre que haya trabajo delegable.
-- El router **Labcron LLM** instalado y corriendo, y su panel abierto (ver abajo). `--sin-labcron` lo salta.
+- El router **Labcron LLM** instalado y corriendo, y su panel abierto (ver abajo). Se instala siempre: no se puede omitir, y si falla la instalación termina con error.
 - La guía de documentos como skill de los agentes (solo texto), las skills del equipo (`skills/`) y tu config personal
   en `~/.config/orquestar-agentes/config`.
 
@@ -98,7 +98,6 @@ bash ~/.claude/skills/orquestar-agentes/instalar.sh
 | `--agentes "..."` | Elige los agentes en lugar de los dos por defecto: `agy opencode gemini-cli qwen qoder mcode codex`. `agy` no va por npm: el instalador avisa que lo bajes de la web de Antigravity | según el agente |
 | `--documentos` | Librerías de Python (pypdf, python-docx, openpyxl, python-pptx, pandas, markitdown), pandoc y el MCP markitdown: los agentes leen y crean PDF, Word, Excel y PowerPoint | ~500 MB |
 | `--libreoffice` | Todo lo de `--documentos` más LibreOffice. Solo hace falta para pasar documentos a PDF y recalcular fórmulas de Excel; sin él, el agente entrega el archivo y anota lo que no pudo convertir | ~500 MB + ~800 MB |
-| `--sin-labcron` | No instala el router Labcron LLM | ahorra ~400 MB |
 
 ```bash
 bash ~/.claude/skills/orquestar-agentes/instalar.sh --agentes "agy opencode gemini-cli codex"   # elegir agentes
