@@ -27,11 +27,15 @@ labcron_listo() {
 # OpenCode lee la clave de {env:LABCRON_KEY} (el config personal no exporta variables).
 agente_lanzar() {
   labcron_listo || return $?
-  LABCRON_KEY=$LABCRON_KEY opencode run ${OPENCODE_FLAGS:-} --agent build -m "$2" --format json "$1" < /dev/null
+  local tipo=build flags=()
+  if [ "${MODO:-escritura}" = lectura ]; then tipo=plan; else read -r -a flags <<< "${OPENCODE_FLAGS:-}"; fi
+  LABCRON_KEY=$LABCRON_KEY opencode run "${flags[@]}" --agent "$tipo" -m "$2" --format json "$1" < /dev/null
 }
 agente_reintentar() {
   labcron_listo || return $?
-  LABCRON_KEY=$LABCRON_KEY opencode run ${OPENCODE_FLAGS:-} --agent build -m "$2" ${3:+-s "$3"} --format json "$1" < /dev/null
+  local tipo=build flags=()
+  if [ "${MODO:-escritura}" = lectura ]; then tipo=plan; else read -r -a flags <<< "${OPENCODE_FLAGS:-}"; fi
+  LABCRON_KEY=$LABCRON_KEY opencode run "${flags[@]}" --agent "$tipo" -m "$2" ${3:+-s "$3"} --format json "$1" < /dev/null
 }
 agente_modelos() {
   labcron_listo || return $?

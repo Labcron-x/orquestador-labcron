@@ -1,41 +1,66 @@
-# orquestar-agentes
+# orquestador Labcron (orquestar-agentes)
 
-Skill de Claude Code: Claude orquesta y los agentes de CLI hacen el trabajo, para gastar menos tokens de Claude.
-Los agentes son Antigravity (`agy`), OpenCode, Gemini CLI, Qwen Code, Codex u otro que agregues. Sirve para
-cualquier proyecto (código, pruebas de navegador, documentos) y para consultas sueltas (investigar, resumir,
-revisar archivos).
+Skill de Claude Code: **Claude orquesta y los agentes de CLI hacen el trabajo**, para gastar menos tokens de Claude y
+trabajar en paralelo. Los agentes son Antigravity (`agy`), OpenCode, Gemini CLI, Qwen Code, Qoder, MiniMax Code
+(`mcode`), Codex y **Labcron LLM** (`labcron`, cuota gratis de decenas de proveedores), u otro que agregues. Claude
+piensa, reparte, valida e integra; los agentes trabajan, varios a la vez, cada uno en su copia del repo.
+
+Sirve para cualquier proyecto (código, pruebas de navegador, documentos, marketing) y para consultas sueltas
+(investigar, resumir, revisar archivos). Detalle en [Qué puedes orquestar](#qué-puedes-orquestar).
 
 ## Instalar (cada persona del equipo)
 
-Requisitos: git, Node.js, Python 3 y bash (en Windows, Git Bash).
+Requisitos: git, Node.js y bash (en Windows, Git Bash). Python 3 solo si usas `--documentos` o `--libreoffice`.
 
 ```bash
 git clone https://github.com/Labcron-x/oquestado-labcron.git ~/.claude/skills/orquestar-agentes
 bash ~/.claude/skills/orquestar-agentes/instalar.sh
-# opciones: --agentes "opencode gemini-cli qwen codex"   --sin-programas   --sin-labcron
 ```
 
-El instalador hace esto:
+### Qué instala sin opciones
 
-- instala los CLI que falten;
-- instala las librerías de documentos y LibreOffice/pandoc;
-- agrega a cada CLI los MCP: Playwright, Chrome DevTools, markitdown y Context7;
-- agrega a Claude Code (alcance usuario, todos los proyectos) el MCP `chrome-devtools`;
-- agrega las reglas que bloquean push, borrados, publicación y despliegues;
-- instala la skill de documentos;
-- crea tu config personal;
-- instala y arranca el router **Labcron LLM** (agente `labcron`) y abre su panel (`--sin-labcron` lo salta);
-- agrega a `~/.claude/CLAUDE.md` una línea para que Claude use la skill en todo proyecto.
+- Dos agentes, si faltan: **OpenCode** y **Gemini CLI**. Los demás se eligen con `--agentes` (abajo).
+- En cada CLI de agente: los MCP Playwright, Chrome DevTools y Context7, y las reglas que bloquean push, borrados,
+  publicación y despliegues.
+- En Claude Code (todos tus proyectos): el MCP `chrome-devtools`, y una línea en `~/.claude/CLAUDE.md` para que Claude
+  use la skill siempre que haya trabajo delegable.
+- El router **Labcron LLM** instalado y corriendo, y su panel abierto (ver abajo). `--sin-labcron` lo salta.
+- La guía de documentos como skill de los agentes (solo texto), las skills del equipo (`skills/`) y tu config personal
+  en `~/.config/orquestar-agentes/config`.
 
-Respalda cada archivo que toca como `*.bak-orq` y se puede correr varias veces.
+**No instala nada de documentos:** ni librerías de Python, ni pandoc, ni LibreOffice. Son opcionales.
 
-**Cuota gratis que no se acaba con Labcron LLM (agente `labcron`):** un router local que junta los niveles gratis de
-decenas de proveedores y cambia de proveedor cuando uno se agota. `instalar.sh` ya lo deja corriendo; para activarlo
-solo creas tu cuenta en el panel, agregas keys y guardas tu clave:
-[guias/labcron-llm.md](guias/labcron-llm.md) (empieza con `bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh instalar`).
+### Opciones
 
-Después inicia sesión una vez en cada CLI (`gemini`, `codex login`, `agy`; `qwen` solo con API key de pago). OpenCode con modelos
-`opencode/*` no lo pide.
+| Opción | Qué agrega | Espacio aprox. |
+|---|---|---|
+| `--agentes "..."` | Elige los agentes en lugar de los dos por defecto: `agy opencode gemini-cli qwen qoder mcode codex`. `agy` no va por npm: el instalador avisa que lo bajes de la web de Antigravity | según el agente |
+| `--documentos` | Librerías de Python (pypdf, python-docx, openpyxl, python-pptx, pandas, markitdown), pandoc y el MCP markitdown: los agentes leen y crean PDF, Word, Excel y PowerPoint | ~500 MB |
+| `--libreoffice` | Todo lo de `--documentos` más LibreOffice. Solo hace falta para pasar documentos a PDF y recalcular fórmulas de Excel; sin él, el agente entrega el archivo y anota lo que no pudo convertir | ~500 MB + ~800 MB |
+| `--sin-labcron` | No instala el router Labcron LLM | ahorra ~400 MB |
+
+```bash
+bash ~/.claude/skills/orquestar-agentes/instalar.sh --agentes "agy opencode gemini-cli codex"   # elegir agentes
+bash ~/.claude/skills/orquestar-agentes/instalar.sh --documentos                                # sumar documentos
+```
+
+Se puede correr varias veces (por ejemplo, para sumar una opción después): solo agrega lo que falta y respalda cada
+archivo que toca como `*.bak-orq`.
+
+Después inicia sesión una vez en cada CLI que instalaste: `gemini`, `codex login`, `agy`, `qodercli login`,
+`mcode login` (`qwen` solo con API key de pago). OpenCode con modelos `opencode/*` no lo pide.
+
+### Activar Labcron LLM (cuota gratis que no se acaba)
+
+[Labcron LLM](https://github.com/Labcron-x/labcron-llmapi) es un router local que junta los niveles gratis de decenas
+de proveedores (Groq, Cerebras, Google AI Studio, OpenRouter, Mistral, NVIDIA...) y cambia de proveedor cuando uno se
+agota. El instalador ya lo deja corriendo en http://localhost:3001; falta lo que pide cuenta:
+
+1. En el panel: crea tu cuenta local y en **Keys** agrega keys gratis de proveedores.
+2. Copia la clave unificada y guárdala: `bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh clave <clave>`
+3. Comprueba: `bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh prueba`
+
+Guía completa: [guias/labcron-llm.md](guias/labcron-llm.md).
 
 ## Usar
 
@@ -46,24 +71,100 @@ En Claude Code:
 /orquestar-agentes Lee docs/agentes/ESTADO.md y continúa con el siguiente paso.
 ```
 
+Con la línea en `CLAUDE.md`, Claude usa la skill aunque no escribas el comando.
+
+## Qué puedes orquestar
+
+Pide el resultado en español; Claude decide quién hace cada parte, lanza a los agentes (varios a la vez si se puede),
+revisa lo que entregan y te informa.
+
+| Qué | Quién lo hace | Ejemplo |
+|---|---|---|
+| **Programar**: implementar, corregir, refactorizar, escribir pruebas | agy, OpenCode, Qoder, MiniMax o Labcron, cada uno en su worktree; lo complejo, Codex. Claude valida e integra | `Agrega el login con Google y sus pruebas` |
+| **Revisar código** sin tocar nada (modo lectura) | un agente distinto del que lo escribió, en solo lectura real | `Revisa el último cambio del carrito` |
+| **Probar en el navegador**: flujos, capturas, errores de consola, red, rendimiento, vista móvil | agy u OpenCode con Playwright y Chrome DevTools | `Revisa en móvil que el inicio no tenga errores de consola` |
+| **Trabajar en un sistema con tu usuario** (administradores, portales, formularios con login) | **Claude** con Chrome DevTools: abre una ventana, tú inicias sesión y él llena, guarda y verifica. Los agentes preparan en paralelo lo que no necesita sesión | `Carga en el administrador las carreras de chiclayo.json y verifica` |
+| **Documentos**: Word, Excel, PowerPoint y PDF | OpenCode, Codex u otro agente (requiere `--documentos`) | `Arma un Excel de inscritos por campus y un resumen en Word` |
+| **Investigar y consultar** sin repo | OpenCode (Context7), Gemini CLI (búsqueda de Google) o Labcron | `Compara tres pasarelas de pago para Perú` |
+| **Imágenes**: ilustraciones, fondos, maquetas | agy | `Genera 3 fondos sin personas para la portada` |
+| **Marketing: preparar piezas** (posts, anuncios, textos por red, UTM) | agy (imágenes), OpenCode u otro (textos); skills `disenar-posts`, `disenar-videos`, `crear-noticias` | `Prepara 3 anuncios de admisión para Instagram con su UTM` |
+| **Marketing: publicar y crear campañas** en Meta, Google Ads o TikTok | **Claude**, solo con tu aprobación; las campañas se crean pausadas y las activas tú | `Crea pausada la campaña de admisión en Meta` |
+| **Métricas y reportes** | Claude trae los datos; los agentes los analizan y arman el Excel o PDF | `Arma el reporte semanal de Meta y Google Ads` |
+| **Muchas tareas a la vez** | varios agentes en segundo plano; Claude espera sin gastar tokens y los integra uno por uno | `Haz las tareas 1 a 5 del plan en paralelo` |
+
+- **Tu contraseña nunca pasa por la IA:** inicias sesión tú en la ventana que abre Claude (perfil aparte que se borra al
+  cerrarla). Los agentes no pueden: trabajan en segundo plano con navegadores aislados.
+- **Publicar y gastar es solo con tu aprobación.** Los agentes nunca publican (sus reglas lo bloquean). Los tokens de
+  las plataformas van en tu config o fuera del repo, nunca en un prompt ni en git.
+
+## Modo lectura y seguridad
+
+- Las tareas de revisión e investigación (`REV-*`, `INV-*` o `**Modo:** lectura`) arrancan en **solo lectura real**:
+  modo `plan` en agy, OpenCode, Gemini, Qwen y Qoder; sandbox `read-only` en Codex. Si el worktree cambia igual, el
+  resumen marca `ALERTA: modo lectura violado`.
+- Cada agente trabaja en su worktree con el **push bloqueado**; Claude revisa el diff antes de integrar.
+- Cada prompt lleva la marca `[orq-claude <repo>/<ID>]`: el vigilante solo detiene procesos de este orquestador y puede
+  convivir con [orquestar-codex](https://github.com/Labcron-x/orquestar-codex) en la misma PC.
+
+## Consumo (telemetría)
+
+Cada vez que un agente trabaja (tarea, reintento o consulta) se anota cuántos tokens gastó, con qué modelo, si falló y
+cuánto tardó. Para verlo, pregúntale a Claude "¿cuánto llevo consumido?" o corre:
+
+```bash
+bash ~/.claude/skills/orquestar-agentes/scripts/consumo.sh [días|todo]   # 7 días por defecto
+```
+
+```
+Agentes
+Agente    Modelo               Ejec.  Fallos (codigo≠0)  Entrada   Caché  Salida  Razon.  Costo US$  Tiempo (min)
+opencode  opencode/big-pickle      2                  0   312.5k  252.4k     824     224     0.0000           1.8
+```
+
+| Columna | Qué es |
+|---|---|
+| Ejec. / Fallos | Veces que se usó ese agente y modelo, y cuántas terminaron con error o detenidas por el vigilante |
+| Entrada / Caché | Tokens que leyó el modelo; Caché es la parte que salió de caché |
+| Salida / Razon. | Tokens que escribió y de razonamiento interno |
+| Costo US$ | Solo si el CLI lo informa (OpenCode sí). `—` = no lo informa; no se estiman precios |
+
+También muestra las sesiones de Codex de la PC y su límite de ChatGPT. El registro queda en
+`~/.local/share/orquestar-agentes/consumo.jsonl` (`ORQ_CONSUMO="off"` en tu config lo apaga).
+
+## Comandos
+
+Claude los corre solo; tú también puedes. Entrada única: `bash ~/.claude/skills/orquestar-agentes/scripts/orq.sh <comando>`.
+
+| Comando | Qué hace |
+|---|---|
+| `agentes` | Agentes instalados, modelos y fortalezas |
+| `lanzar` / `reintentar` / `resumen` | Ciclo de una tarea en su worktree |
+| `fondo` / `esperar-fondo` | Lo mismo en un proceso independiente, y esperar sin gastar tokens |
+| `integrar` / `limpiar` / `guardar` | Merge de la rama del agente, limpieza y commit de `docs/agentes` |
+| `consultar` | Pregunta suelta sin repo |
+| `consumo` | Telemetría de tokens |
+| `labcron-llm` | Router Labcron LLM: instalar, iniciar, detener, panel, clave, prueba, actualizar |
+| `esperar` / `esperar-gh` | Esperas con plazo (CI, deploy) |
+| `verificar` | Verificación local de la skill |
+
 ## Personalizar
 
-Tu config personal está en `~/.config/orquestar-agentes/config` (ver `config.ejemplo`). Ahí defines:
-
-- **qué agente** hace cada función;
-- **los modelos** por defecto y la escala para subir de modelo;
-- **los permisos:** cuánto pueden hacer los agentes sin preguntar. Es tu decisión, y el push queda bloqueado siempre.
+Tu config personal está en `~/.config/orquestar-agentes/config` (ver `config.ejemplo`). Ahí defines **qué agente**
+hace cada función, **los modelos** por defecto y la escala para subir de modelo, **los permisos** (cuánto pueden hacer
+los agentes sin preguntar; el push queda bloqueado siempre), el modo por defecto y el registro de consumo.
 
 Para sumar otro agente, crea `agentes/<nombre>.sh` (ORQUESTACION.md § 1).
 
 ## Más skills del equipo
 
 El repo también trae otras skills, en `skills/`, que siguen la misma lógica (Claude decide y valida, los agentes
-trabajan). `instalar.sh` las copia a `~/.claude/skills/`. Detalle y cómo agregar una nueva: [skills/README.md](skills/README.md).
+trabajan). `instalar.sh` las copia a `~/.claude/skills/`. Detalle: [skills/README.md](skills/README.md).
 
 | Skill | Para qué |
 |---|---|
 | `disenar-posts` | Posts y anuncios para Facebook e Instagram, del pin de Pinterest a Figma y al PNG con caption |
+| `disenar-videos` | Videos verticales (TikTok, Reels, Stories) con guion, Figma Motion y ffmpeg |
+| `crear-noticias` | Noticias verificadas con SEO para la web y redes |
 
 Para crear otra: `bash scripts/nueva-skill.sh <nombre> "<cuándo usarla>"` y luego `bash scripts/instalar-skills.sh`.
 
@@ -72,14 +173,21 @@ Para crear otra: `bash scripts/nueva-skill.sh <nombre> "<cuándo usarla>"` y lue
 | Ruta | Qué es |
 |---|---|
 | `SKILL.md` | Lo que lee Claude |
-| `skills/<nombre>/` | Otras skills del equipo (se instalan con `scripts/instalar-skills.sh`) |
-| `plantillas/skill/` | Esqueleto de una skill nueva (`scripts/nueva-skill.sh`) |
 | `ORQUESTACION.md` | Referencia: agentes, modelos, scripts, tipos de tarea, documentos, problemas |
-| `agentes/*.sh` | Un adaptador por CLI |
-| `scripts/` | `agentes`, `lanzar`, `resumen`, `reintentar`, `limpiar`, `consultar` y la configuración |
-| `plantillas/` | `AGENTS.md`, `ESTADO.md` y tarea para cada repo |
-| `guias/documentos.md` | Guía de PDF/Word/Excel/PowerPoint para los agentes |
+| `agentes/*.sh` | Un adaptador por CLI (`agy`, `opencode`, `gemini-cli`, `qwen`, `qoder`, `mcode`, `codex`, `labcron`) |
+| `agentes/solo-lectura.txt` | Instrucción de solo lectura para los CLI sin modo plan |
+| `scripts/` | `orq`, lanzar, fondo, esperar, resumen, integrar, consumo, labcron-llm, configuración, verificación y pruebas |
+| `plantillas/` | `AGENTS.md`, `ESTADO.md`, tarea y esqueleto de skill |
+| `guias/` | Documentos, skills externas y Labcron LLM |
+| `skills/<nombre>/` | Otras skills del equipo |
+
+## Créditos
+
+Basado en `claude-orquestador`. El modo lectura, el consumo, el trabajo en segundo plano y los adaptadores de Qoder y
+MiniMax vienen de [orquestar-codex](https://github.com/Labcron-x/orquestar-codex), inspirados en parte en
+[delegate-skills](https://github.com/amElnagdy/delegate-skills) (MIT, Ahmed Mohammed).
 
 ## Contribuir
 
-Todo cambio entra por PR a `main` y lo valida el runner del servidor. Ver [CONTRIBUIR.md](CONTRIBUIR.md).
+Todo cambio entra por PR a `main` y lo valida el CI en GitHub Actions (secretos, scripts, pruebas y estructura). Ver
+[CONTRIBUIR.md](CONTRIBUIR.md).

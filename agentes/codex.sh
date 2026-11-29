@@ -13,12 +13,14 @@ codex_opciones() {  # <modelo@esfuerzo> → -m y -c para codex
   [[ "$1" == *@* ]] && e=${1#*@}
   echo ${m:+-m "$m"} -c "model_reasoning_effort=\"$e\""
 }
+# Modo lectura (revisiones REV-*/INV-*): sandbox read-only, no puede escribir nada.
+codex_sandbox() { if [ "${MODO:-escritura}" = lectura ]; then echo read-only; else echo "${CODEX_SANDBOX:-workspace-write}"; fi; }
 agente_lanzar() {
-  codex exec --json --skip-git-repo-check $(codex_opciones "$2") --sandbox "${CODEX_SANDBOX:-workspace-write}" "$1" < /dev/null  # sin stdin: si no, Codex espera entrada y se cuelga
+  codex exec --json --skip-git-repo-check $(codex_opciones "$2") --sandbox "$(codex_sandbox)" "$1" < /dev/null  # sin stdin: si no, Codex espera entrada y se cuelga
 }
 agente_reintentar() {  # sin sesión de esta tarea, una nueva (--last podría retomar otra conversación de Codex)
   [ -n "$3" ] || { agente_lanzar "$1" "$2"; return; }
-  codex exec resume --json --skip-git-repo-check $(codex_opciones "$2") -c "sandbox_mode=\"${CODEX_SANDBOX:-workspace-write}\"" \
+  codex exec resume --json --skip-git-repo-check $(codex_opciones "$2") -c "sandbox_mode=\"$(codex_sandbox)\"" \
     "$3" "$1" < /dev/null
 }
 agente_modelos() { echo "Codex: <modelo>@<esfuerzo> (low|medium|high|xhigh); sin modelo usa el de ~/.codex/config.toml. Ej.: @xhigh"; }

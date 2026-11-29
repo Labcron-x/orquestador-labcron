@@ -1,5 +1,5 @@
 // Agrega a cada CLI instalado los MCP (markitdown, playwright, chrome-devtools, context7), las reglas deny y la skill de documentos.
-// Uso: node configurar-agentes.js <dir-skill>   (lo llama instalar.sh; respalda cada archivo como *.bak-orq)
+// Uso: node configurar-agentes.js <dir-skill> [--documentos]   (lo llama instalar.sh; respalda como *.bak-orq)
 // No borra nada de lo que ya tengas: solo agrega lo que falta.
 const fs = require("fs"), path = require("path"), os = require("os");
 const { execSync } = require("child_process");
@@ -42,6 +42,8 @@ const MCP = {
   // Chrome DevTools: consola, red y rendimiento (Lighthouse/trazas). --isolated: perfil temporal, varios agentes a la vez.
   "chrome-devtools": { command: "npx", args: ["-y", "chrome-devtools-mcp@latest", "--isolated"] },
 };
+// Sin --documentos no se registra markitdown, que requiere las librerías opcionales de Python.
+if (!process.argv.includes("--documentos")) delete MCP.markitdown;
 const DENY = ["git push", "git reset --hard", "git clean", "git merge", "git rebase", "git worktree", "rm -rf",
   "npm publish", "pnpm publish", "prisma migrate reset", "--force-reset", "ssh", "scp", "vercel", "gh"];
 const VERIFICACION = ["git status", "git diff", "git log", "npm test", "npm run test", "npm run lint", "npm run build",
@@ -109,10 +111,10 @@ if (hay("gemini")) mcpServers(path.join(HOME, ".gemini", "settings.json"), "gemi
 if (hay("qwen")) mcpServers(path.join(HOME, ".qwen", "settings.json"), "qwen");
 // Codex (TOML): agrega bloques [mcp_servers.x] que falten.
 if (hay("codex")) {
-  const p = path.join(HOME, ".codex", "config.toml"); let s = existe(p) ? fs.readFileSync(p, "utf8") : "", n = 0;
-  const toml = v => "[" + v.map(x => `'${x}'`).join(", ") + "]";
-  for (const [k, v] of Object.entries(MCP)) if (!s.includes(`[mcp_servers.${k}]`)) {
-    s += `\n[mcp_servers.${k}]\ncommand = '${v.command}'\nargs = ${toml(v.args)}\n`; n++; }
+  const p = path.join(process.env.CODEX_HOME || path.join(HOME, ".codex"), "config.toml"); let s = existe(p) ? fs.readFileSync(p, "utf8") : "", n = 0;
+  const toml = v => JSON.stringify(v);
+  for (const [k, v] of Object.entries(MCP)) if (!new RegExp(`^\\s*\\[\\s*mcp_servers\\s*\\.\\s*(?:${k}|"${k}"|'${k}')\\s*(?:\\]|\\.)`, "m").test(s)) {
+    s += `\n[mcp_servers.${k}]\ncommand = ${toml(v.command)}\nargs = ${toml(v.args)}\n`; n++; }
   if (n) { respaldar(p); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, s); hecho.push(`codex: ${n} MCP en ${p}`); }
 }
 console.log(hecho.length ? hecho.map(h => "  · " + h).join("\n") : "  · Nada que cambiar: ya estaba configurado.");

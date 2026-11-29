@@ -2,6 +2,10 @@
 # Cópiala a ~/.config/orquestar-agentes/config (instalar.sh lo hace) y ajústala. Es bash: VARIABLE="valor".
 # Todo es opcional: sin este archivo se usan los valores por defecto de agentes/*.sh.
 
+# ── Modo y consumo ────────────────────────────────────────────────────────────────
+# ORQ_MODO="escritura"                  # modo por defecto de las tareas (escritura | lectura)
+# ORQ_CONSUMO="off"                     # o una ruta: dónde guardar el registro de consumo (consumo.sh)
+
 # ── Agente preferido para cada función (lo lee Claude al repartir) ─────────────────
 ORQ_IMPLEMENTA="agy"          # código y UI
 ORQ_PARALELO="opencode"       # segunda línea: comandos libres, pruebas, docs, investigación
@@ -20,6 +24,10 @@ ORQ_CONSULTA="opencode"       # preguntas sin repo (consultar.sh)
 # QWEN_ESCALA=""
 # CODEX_MODELO="@high"         # <modelo>@<esfuerzo>; sin modelo = el de ~/.codex/config.toml
 # CODEX_ESCALA="@high @xhigh"
+# QODER_MODELO=""                       # modelo de Qoder CLI (ver qodercli --list-models)
+# QODER_ESCALA=""                       # escala para reintentos con "+" en Qoder
+# MCODE_MODELO=""                       # modelo de MiniMax Code (minimax/<modelo>)
+# MCODE_ESFUERZO=""                     # esfuerzo/razonamiento de MiniMax Code
 # LABCRON_MODELO="labcron/auto:smart"      # auto | auto:fast | auto:balanced | auto:smart | auto:reliable | auto:<perfil>
 # LABCRON_ESCALA="labcron/auto:fast labcron/auto:balanced labcron/auto:smart labcron/auto:reliable"
 
@@ -37,3 +45,4 @@ ORQ_CONSULTA="opencode"       # preguntas sin repo (consultar.sh)
 # GEMINI_CLI_APROBACION="yolo"                 # auto_edit (defecto) | yolo
 # QWEN_APROBACION="auto"                       # auto (defecto: un clasificador decide) | yolo
 # CODEX_SANDBOX="workspace-write"              # workspace-write (defecto, sin red) | danger-full-access
+# QODER_PERMISOS="auto"                        # permisos de Qoder CLI (auto | default)
