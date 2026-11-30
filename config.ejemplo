@@ -11,7 +11,7 @@ ORQ_IMPLEMENTA="agy"          # código y UI
 ORQ_PARALELO="opencode"       # segunda línea: comandos libres, pruebas, docs, investigación
 ORQ_COMPLEJO="codex"          # tareas complejas (2.º en inteligencia tras Claude)
 ORQ_REVISA="opencode"         # revisión cruzada (codex si es delicado)
-ORQ_CONSULTA="opencode"       # preguntas sin repo (consultar.sh)
+ORQ_CONSULTA="labcron"        # preguntas sin repo (consultar.sh): OpenCode por el router Labcron LLM (mismos MCP)
 
 # ── Modelos por defecto y escala para "+" (de menor a mayor) ──────────────────────
 # AGY_MODELO="gemini-3.8-flash-medium"
