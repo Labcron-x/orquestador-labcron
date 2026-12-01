@@ -18,6 +18,9 @@ command -v claude >/dev/null || { echo "Falta Claude Code (claude). Instálalo y
 
 export ANTHROPIC_BASE_URL="$URL" ANTHROPIC_AUTH_TOKEN="$KEY"
 unset ANTHROPIC_API_KEY
+# El router no reenvía los controles del modo auto que hace el servidor de Anthropic: Claude Code usa los suyos
+# y no muestra el aviso de facturación del clasificador (se puede quitar si el router los reenvía algún día).
+export CLAUDE_CODE_AUTO_MODE_SERVER=0
 # Cadena "Claude primero" (modo API key): usarla si existe en el router.
 if [ -z "${ANTHROPIC_MODEL:-}" ] && curl -fsS -m 8 -H "Authorization: Bearer $KEY" "$URL/v1/models" 2>/dev/null | grep -q '"auto:claude-primero"'; then
   export ANTHROPIC_MODEL="auto:claude-primero" ANTHROPIC_SMALL_FAST_MODEL="auto:claude-primero"
