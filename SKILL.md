@@ -50,7 +50,7 @@ agente para lo complejo; lo rutinario va a los gratuitos para no gastar la cuota
 | Implementar código y UI, pruebas de navegador | `agy` (`ORQ_IMPLEMENTA`) |
 | En paralelo: comandos libres, migraciones, pruebas, documentos, docs | `opencode` (`ORQ_PARALELO`) |
 | Revisión cruzada del diff de otro agente (`REV-<ID>`, sin editar código) | `opencode` (`ORQ_REVISA`); `codex` si es delicado o complejo |
-| Consultas e investigación | `opencode` con Tavily/Context7 (`ORQ_CONSULTA`) |
+| Consultas e investigación | `labcron` (OpenCode por el router, con Tavily/Context7; `ORQ_CONSULTA`); `opencode` si el router no está listo |
 | Implementar en paralelo o sin cuota de agy/OpenCode | `opencode` (`ORQ_PARALELO`), `labcron` |
 | Se acabó la cuota o están ocupados | `labcron` (Labcron LLM: rota entre decenas de proveedores gratis; se arranca solo), `gemini-cli` (`codex` solo si es complejo) |
 | Imágenes (ilustraciones, fondos, maquetas) | `agy` (genera imágenes) |
@@ -97,8 +97,8 @@ agente para lo complejo; lo rutinario va a los gratuitos para no gastar la cuota
    ```bash
    bash $S/scripts/reintentar.sh <ID> "<error concreto>" [modelo|+|-] [agente]
    ```
-   Escalado: mismo modelo (`-`) una vez → `+` (siguiente modelo de la escala) → otro agente gratis (`labcron`,
-   `gemini-cli`...) o `codex` (4.º argumento; sigue en el mismo worktree) → `codex` con `+` (`@xhigh`) → Claude.
+   Escalado: mismo modelo (`-`) una vez → `+` (siguiente modelo de la escala) → `labcron` (gratis, sin cuota propia;
+   si no está listo, `gemini-cli`) → `codex` (4.º argumento; sigue en el mismo worktree) → `codex` con `+` (`@xhigh`) → Claude.
 5. **Integrar:** `bash $S/scripts/integrar.sh <ID>` desde la rama base: merge `--no-ff` de `agente/<ID>` y limpieza (si hay
    conflicto aborta, lista los archivos y sale con 1; `--sin-limpiar` conserva el worktree). Actualiza el tablero de ESTADO.md.
 

@@ -43,10 +43,10 @@ más keys tienes más cuota. Para código conviene empezar por estos:
 | Mistral | https://console.mistral.ai |
 | NVIDIA | https://build.nvidia.com |
 
-**4. Guardar tu clave unificada.** Cópiala del encabezado de la página Keys (empieza con `freellmapi-`) y guárdala:
+**4. Guardar tu clave unificada.** Cópiala del encabezado de la página Keys (empieza con `labcron-`; las claves antiguas, con `freellmapi-`) y guárdala:
 
 ```bash
-bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh clave freellmapi-xxxxxxxx
+bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh clave labcron-xxxxxxxx
 ```
 
 Queda en `~/.config/orquestar-agentes/config` como `LABCRON_KEY`. Es tuya: no la subas a ningún repo.

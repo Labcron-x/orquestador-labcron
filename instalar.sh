@@ -121,7 +121,7 @@ if [ "${LABCRON_OK:-0}" = 1 ]; then
 
 Router Labcron LLM corriendo en http://localhost:3001. Para activarlo (una vez):
   1. En el panel que se abre ahora: crea tu cuenta local y en Keys agrega keys gratis de proveedores.
-  2. Copia la clave unificada (freellmapi-...) y guárdala:
+  2. Copia la clave unificada (labcron-...) y guárdala:
        bash $DIR_SKILL/scripts/labcron-llm.sh clave <clave>
   3. Comprueba: bash $DIR_SKILL/scripts/labcron-llm.sh prueba
 Guía: $DIR_SKILL/guias/labcron-llm.md
