@@ -256,6 +256,7 @@ Claude los corre solo; tú también puedes. Entrada única: `bash ~/.claude/skil
 
 | Comando | Qué hace |
 |---|---|
+| `inicio` | Arranque de sesión en una llamada (actualizar, agentes y siguiente paso del repo) |
 | `agentes` | Agentes instalados, modelos y fortalezas |
 | `lanzar` / `reintentar` / `resumen` | Ciclo de una tarea en su worktree |
 | `fondo` / `esperar-fondo` | Lo mismo en un proceso independiente, y esperar sin gastar tokens |
@@ -306,6 +307,18 @@ Para crear otra: `bash scripts/nueva-skill.sh <nombre> "<cuándo usarla>"` y lue
 Basado en `claude-orquestador`. El modo lectura, el consumo y el trabajo en segundo plano vienen de
 [orquestar-codex](https://github.com/Labcron-x/orquestar-codex), inspirados en parte en
 [delegate-skills](https://github.com/amElnagdy/delegate-skills) (MIT, Ahmed Mohammed).
+
+## Ahorro de tokens
+
+- Cada llamada de Claude reenvía todo su contexto (instrucciones, herramientas y conectores), decenas de miles de
+  tokens, casi todos de caché. Reducir las llamadas baja el gasto. Por eso el arranque se hace en una sola con `inicio.sh`.
+- Invoca la skill con `/orquestar-agentes <qué hacer>`. Sin tarea, Claude solo resume el arranque y pregunta qué hacer.
+- Cada conector de claude.ai o MCP activo (Figma, Gmail, Drive...) suma sus herramientas a cada llamada. En Claude Code,
+  usa `/mcp` para desactivar los que no uses en esa sesión y `/context` para ver qué ocupa el contexto.
+- Mantén corto el "Siguiente paso" de `ESTADO.md` y borra lo hecho para que `inicio.sh` pueda mostrarlo entero en cada
+  arranque.
+- `orq consumo` muestra el gasto de los agentes. Pon `LABCRON_PANEL=0` en tu config para evitar que el panel se abra
+  en cada arranque. Eso solo reduce las ventanas que se abren, sin afectar al consumo de tokens.
 
 ## Contribuir
 

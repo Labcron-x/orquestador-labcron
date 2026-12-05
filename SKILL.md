@@ -12,10 +12,14 @@ solo la sección que necesites.
 `$S` = `~/.claude/skills/orquestar-agentes`. Corre los scripts con la herramienta **Bash** (en Windows es Git Bash;
 desde PowerShell `~` no se expande y `bash` puede ser el de WSL) y escribe la ruta completa en cada llamada: las
 variables no pasan de una llamada a otra. Entrada única opcional: `bash $S/scripts/orq.sh <comando> [args]`
-(`orq lanzar`, `orq integrar`, `orq consumo`...). Al empezar la sesión corre `bash $S/scripts/actualizar.sh` (git pull de la
-skill, instala los MCP nuevos y, si Labcron LLM está instalado, lo arranca y abre su panel; si dice "reinicia Claude Code", avísale al usuario). Luego, antes del primer reparto,
-corre `bash $S/scripts/agentes.sh`:
-dice qué agentes están instalados, sus modelos y para qué es fuerte cada uno. Para `labcron`, el estado y lo que falta
+(`orq lanzar`, `orq integrar`, `orq consumo`...). **Al empezar la sesión** corre una sola vez, desde la carpeta de
+trabajo, `bash $S/scripts/inicio.sh`: actualiza la skill (git pull, MCP nuevos y, si Labcron LLM está instalado, lo
+arranca y abre su panel; si dice "reinicia Claude Code", avísale al usuario), dice qué agentes están instalados, su
+modelo y para qué es fuerte cada uno y, si la carpeta es un repo con `docs/agentes/ESTADO.md`, muestra su "Siguiente
+paso", las tareas abiertas del tablero, los cambios sin commit y los worktrees `wt-*` que quedaron. No corras aparte
+`actualizar.sh` ni `agentes.sh` (`agentes.sh <agente>` lista los modelos de uno). **Sin tarea** (te invocaron sin pedir
+nada): no leas nada más (ni diff, ni config, ni `git log`, ni ESTADO.md completo); resume en 3 a 5 líneas lo que mostró
+`inicio.sh` y pregunta qué hacer. Para `labcron`, el estado y lo que falta
 lo da `bash $S/scripts/labcron-llm.sh` (cuenta del panel, keys de proveedores y clave los hace el usuario:
 [guias/labcron-llm.md](guias/labcron-llm.md)). Si falta alguno, dile al usuario
 el comando de instalación y el login que imprime (no los corras tú: piden cuenta).
@@ -33,7 +37,8 @@ que miden consola, red o rendimiento, los agentes usan el MCP `chrome-devtools`;
 
 ## Al empezar en un repo
 
-1. Si existe `docs/agentes/ESTADO.md`, léelo y sigue desde su "Siguiente paso". No leas chats anteriores.
+1. Si existe `docs/agentes/ESTADO.md`, `inicio.sh` ya mostró su "Siguiente paso": sigue desde ahí y abre el
+   archivo solo si la tarea necesita más (notas del proyecto, tablero completo). No leas chats anteriores.
 2. Si no existe, prepara el repo **una vez**: copia `$S/plantillas/ESTADO.md` a `docs/agentes/ESTADO.md` y llena
    "Notas del proyecto" mirando solo `package.json`/README/CLAUDE.md; si no hay `AGENTS.md`, créalo desde
    `$S/plantillas/AGENTS.md` con los comandos de verificación del proyecto; crea `docs/agentes/{tareas,reportes}/`;

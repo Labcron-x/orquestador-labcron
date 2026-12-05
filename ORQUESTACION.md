@@ -60,7 +60,8 @@ Desde el repo. En `..` quedan `wt-<repo>-<ID>/` y `<repo>-<ID>.{jsonl,meta,setup
 
 | Script | Qué hace |
 |---|---|
-| `agentes.sh [agente]` | Instalados, modelo por defecto, escala, fortalezas; con agente, sus modelos |
+| `inicio.sh` | Arranque de sesión en una llamada: `actualizar.sh`, `agentes.sh --corto` y, en un repo, "Siguiente paso", tablero abierto, cambios sin commit y `wt-*` sueltos |
+| `agentes.sh [agente\|--corto]` | Instalados, modelo por defecto, escala, fortalezas; con agente, sus modelos |
 | `lanzar.sh <agente> <ID> [modelo\|-] [base]` | Worktree + rama `agente/<ID>`, push bloqueado, tarea, `AGENTS.md` y guías en `.agentes/`, dependencias según lockfile (`SETUP="cmd"` / `SETUP=:`), lanza, commit y resumen |
 | `resumen.sh <ID>` | Respuesta final, denegadas, ALERTA de push, errores, commits, diff, sin commit, reporte |
 | `reintentar.sh <ID> "<msg>" [modelo\|+\|-] [agente]` | Misma conversación (o agente nuevo en el mismo worktree), commit y resumen |
