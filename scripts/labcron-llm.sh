@@ -163,17 +163,44 @@ instalar() {
   fi
   command -v opencode >/dev/null && configurar
   iniciar || return 1
-  cat <<EOF
+
+  local codigo=0 linea
+  linea=$(lista) || codigo=$?
+  case $codigo in
+    0) echo "Labcron LLM ya tiene tu clave: ${linea#Clave lista: } listos." ;;
+    1)
+    echo "$linea"
+    cat <<EOF
 
 Router instalado y corriendo. Falta lo que pide cuenta (una vez):
- 1. bash $DIR_SCRIPTS/labcron-llm.sh panel   → crea tu cuenta local (usuario y contraseña tuyos).
- 2. En Keys agrega keys GRATIS de proveedores (cada una suma su cuota al grupo):
-    Groq (console.groq.com/keys), Cerebras (cloud.cerebras.ai), Google AI Studio (aistudio.google.com/apikey),
-    OpenRouter (openrouter.ai/keys), Mistral (console.mistral.ai), NVIDIA (build.nvidia.com).
- 3. Copia la clave unificada (encabezado de Keys) y guárdala:
-    bash $DIR_SCRIPTS/labcron-llm.sh clave <clave>
- 4. Comprueba: bash $DIR_SCRIPTS/labcron-llm.sh prueba
+  1. bash $DIR_SCRIPTS/labcron-llm.sh panel   → crea tu cuenta local (usuario y contraseña tuyos).
+  2. En Keys agrega keys GRATIS de proveedores (cada una suma su cuota al grupo):
+     Groq (console.groq.com/keys), Cerebras (cloud.cerebras.ai), Google AI Studio (aistudio.google.com/apikey),
+     OpenRouter (openrouter.ai/keys), Mistral (console.mistral.ai), NVIDIA (build.nvidia.com).
+  3. Copia la clave unificada (encabezado de Keys) y guárdala:
+     bash $DIR_SCRIPTS/labcron-llm.sh clave <clave>
+  4. Comprueba: bash $DIR_SCRIPTS/labcron-llm.sh prueba
 EOF
+    ;;
+    2)
+    echo "$linea"
+    echo "Clave guardada; router apagado. Arranca el router con: bash $DIR_SCRIPTS/labcron-llm.sh iniciar" ;;
+    3)
+    echo "$linea"
+    cat <<EOF
+
+El router rechaza la clave guardada. Vuelve a copiarla:
+  1. bash $DIR_SCRIPTS/labcron-llm.sh panel   → crea tu cuenta local (usuario y contraseña tuyos).
+  2. En Keys agrega keys GRATIS de proveedores.
+  3. Copia la clave unificada y guárdala:
+     bash $DIR_SCRIPTS/labcron-llm.sh clave <clave>
+  4. Comprueba: bash $DIR_SCRIPTS/labcron-llm.sh prueba
+EOF
+    ;;
+    4)
+    echo "$linea"
+    echo "Clave válida pero sin keys de proveedores. Agrega keys en el panel (Keys): bash $DIR_SCRIPTS/labcron-llm.sh panel" ;;
+  esac
 }
 
 actualizar() {
@@ -185,6 +212,29 @@ actualizar() {
   detener >/dev/null; iniciar
 }
 
+lista() {
+  [ -z "$KEY" ] && { echo "Sin clave unificada"; return 1; }
+  if ! vivo; then
+    echo "Clave guardada; router apagado"
+    return 2
+  fi
+  local modelos n
+  modelos=$(curl -fsS -m 10 -H "Authorization: Bearer $KEY" "$URL/v1/models?available=true" 2>/dev/null)
+  if [ -z "$modelos" ]; then
+    echo "El router rechaza la clave guardada"
+    return 3
+  fi
+  n=$(printf '%s' "$modelos" | node_cualquiera -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log((JSON.parse(s).data||[]).filter(m=>!/^(auto|fusion)/.test(m.id)).length)}catch{console.log(0)}})')
+  n=${n:-0}
+  if [ "$n" -gt 0 ]; then
+    echo "Clave lista: $n modelos"
+    return 0
+  else
+    echo "Clave válida pero sin keys de proveedores"
+    return 4
+  fi
+}
+
 estado() {
   local falta=0 api=0 oc modelos n
   ok() { echo "  ✔ $*"; }
@@ -193,7 +243,7 @@ estado() {
   [ -f "$DIR/server/dist/index.js" ] && ok "router instalado en $DIR" || no "router no instalado: bash $DIR_SCRIPTS/labcron-llm.sh instalar"
   command -v opencode >/dev/null && ok "OpenCode instalado" || no "OpenCode no está instalado: npm i -g opencode-ai"
   oc=$(ls "$HOME/.config/opencode/opencode.jsonc" "$HOME/.config/opencode/opencode.json" 2>/dev/null | head -1)
-  if [ -n "$oc" ] && grep -q '"labcron"' "$oc"; then ok "proveedor labcron en OpenCode"
+  if grep -qs '"labcron"' "$HOME/.config/opencode/opencode.jsonc" "$HOME/.config/opencode/opencode.json" 2>/dev/null; then ok "proveedor labcron en OpenCode"
   else no "OpenCode sin proveedor labcron: bash $DIR_SCRIPTS/labcron-llm.sh configurar"; fi
   vivo && ok "router responde" || no "router apagado: bash $DIR_SCRIPTS/labcron-llm.sh iniciar"
   if vivo; then
@@ -227,6 +277,7 @@ estado() {
 }
 
 case "${1:-}" in
+  lista) lista ;;
   instalar) instalar ;;
   iniciar) iniciar ;;
   detener) detener ;;
