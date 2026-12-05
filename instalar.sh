@@ -94,6 +94,10 @@ else
   echo "ERROR: el router no quedó listo. Reintenta con: bash $DIR_SKILL/scripts/labcron-llm.sh instalar"
 fi
 
+# La clave puede venir de una instalación anterior (config o entorno): si está lista no se vuelve a pedir.
+CLAVE=1
+if [ "$LABCRON_ERROR" = 0 ]; then bash "$DIR_SKILL/scripts/labcron-llm.sh" lista >/dev/null 2>&1; CLAVE=$?; fi
+
 paso "Skills del equipo (skills/*)"
 bash "$DIR_SKILL/scripts/instalar-skills.sh"
 
@@ -114,9 +118,16 @@ Falta solo iniciar sesión una vez en cada CLI que vayas a usar (en tu terminal)
   agy                   (cuenta de Google)
 Documentos opcionales: vuelve a correr instalar.sh con --documentos (Python + pandoc, ~500 MB) o --libreoffice
 (lo mismo más LibreOffice, ~800 MB más, para pasar a PDF y recalcular fórmulas de Excel).
-Después, en Claude Code: /orquestar-agentes <lo que quieres hacer>
+Después, en Claude Code: /orquestar-agentes <lo que quieras hacer>
 EOF
-if [ "${LABCRON_OK:-0}" = 1 ]; then
+if [ "${LABCRON_OK:-0}" = 1 ] && [ "$CLAVE" = 0 ]; then
+  echo
+  echo "Labcron LLM ya tiene tu clave: no hace falta configurarla de nuevo."
+elif [ "${LABCRON_OK:-0}" = 1 ] && [ "$CLAVE" = 4 ]; then
+  echo
+  echo "Labcron LLM: tu clave sirve, pero faltan keys de proveedores. Agrégalas en Keys, en el panel que se abre ahora."
+  bash "$DIR_SKILL/scripts/labcron-llm.sh" panel >/dev/null 2>&1
+elif [ "${LABCRON_OK:-0}" = 1 ]; then
   cat <<EOF
 
 Router Labcron LLM corriendo en http://localhost:3001. Para activarlo (una vez):

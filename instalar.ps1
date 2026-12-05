@@ -343,6 +343,18 @@ if ($script:Modo -ne 'actualizar') {
   }
 }
 
+# Clave unificada de Labcron LLM: si ya está lista (instalación anterior), no se vuelve a pedir.
+$labcronKeyLista = $false
+if (($script:Modo -ne 'actualizar') -and (Test-Path $labcronSh) -and (Get-GitBash)) {
+  $null = Invoke-Bash $labcronSh @('lista')
+  $codigoLista = $LASTEXITCODE
+  if ($codigoLista -eq 0) { $labcronKeyLista = $true; Add-Resultado 'Clave de Labcron LLM' 'ok' 'lista' }
+  elseif ($codigoLista -eq 1) { Add-Resultado 'Clave de Labcron LLM' 'falta' 'sin clave unificada' }
+  elseif ($codigoLista -eq 2) { Add-Resultado 'Clave de Labcron LLM' 'falta' 'clave guardada; arranca el router con labcron-llm.sh iniciar' }
+  elseif ($codigoLista -eq 3) { Add-Resultado 'Clave de Labcron LLM' 'falta' 'el router rechaza la clave guardada; cópiala de nuevo' }
+  elseif ($codigoLista -eq 4) { Add-Resultado 'Clave de Labcron LLM' 'falta' 'faltan keys de proveedores en el panel (Keys)' }
+}
+
 Write-Paso 'Resumen'
 foreach ($r in $script:Resultados) {
   $simbolo = @{ ok = '✓'; hecho = '✓'; nuevo = '↑'; falta = '✗'; no = '—' }[$r.Estado]
@@ -358,10 +370,16 @@ if ($script:Modo -eq 'revisar') {
   if ($fallas -gt 0 -or $nuevos -gt 0) { Write-Host 'Para instalar lo que falta y actualizar todo, corre el instalador sin -Revisar.' }
 } elseif ($script:Modo -eq 'instalar') {
   Write-Host 'Lo que solo puedes hacer tú (una vez):' -ForegroundColor Cyan
-  Write-Host '  1. En el panel que se abre: crea tu cuenta local, agrega keys gratis de proveedores y copia la clave unificada.'
-  Write-Host '     Guárdala con: bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh clave <clave>'
-  Write-Host '  2. Abre claude en una terminal e inicia sesión.'
-  Write-Host '  3. Corre: codex login'
+  $n = 1
+  if ($labcronKeyLista) {
+    Write-Host '  Labcron LLM ya tiene tu clave: no hace falta configurarla de nuevo.'
+  } else {
+    Write-Host '  1. En el panel que se abre: crea tu cuenta local, agrega keys gratis de proveedores y copia la clave unificada.'
+    Write-Host '     Guárdala con: bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh clave <clave>'
+    $n = 2
+  }
+  Write-Host ('  {0}. Abre claude en una terminal e inicia sesión.' -f $n)
+  Write-Host ('  {0}. Corre: codex login' -f ($n + 1))
   Write-Host 'Después usa el ícono Labcron del Escritorio para abrir Claude, Codex y el router.'
   if (Test-Path $Lanzador) {
     try { Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-File', $Lanzador) -WindowStyle Hidden } catch {}
