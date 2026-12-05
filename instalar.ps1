@@ -1,0 +1,379 @@
+﻿# Instalador de Labcron para Windows: deja instalado y al día todo lo que usa el orquestador.
+#
+#   irm https://raw.githubusercontent.com/Labcron-x/orquestador-labcron/main/instalar.ps1 | iex
+#   (o doble clic en Instalar-Labcron.cmd)
+#
+# Sin opciones: instala lo que falta y actualiza lo que ya estaba. Se puede correr las veces que haga falta.
+#   -Revisar     solo muestra qué falta (✗) y qué tiene versión nueva (↑); no instala ni cambia nada.
+#   -Actualizar  solo actualiza lo que ya está instalado (es lo que abre el panel al elegir "Actualizar").
+# Nunca pide contraseñas ni keys: las cuentas y las keys se cargan en el panel y en cada programa.
+param(
+  [switch]$Revisar,
+  [switch]$Actualizar
+)
+
+$ErrorActionPreference = 'Continue'
+try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
+
+$script:Modo = 'instalar'
+if ($Actualizar) { $script:Modo = 'actualizar' }
+if ($Revisar) { $script:Modo = 'revisar' }
+$script:Resultados = New-Object System.Collections.ArrayList
+$script:Paso = 0
+$script:Total = 11
+if ($script:Modo -eq 'actualizar') { $script:Total = 8 }
+
+$Casa = $env:USERPROFILE
+$Orq = Join-Path $Casa '.claude\skills\orquestar-agentes'
+$CodexBase = Join-Path $Casa '.codex'
+if ($env:CODEX_HOME) { $CodexBase = $env:CODEX_HOME }
+$OrqCodex = Join-Path $CodexBase 'skills\orquestar-codex'
+$Router = Join-Path $Casa 'labcron-llmapi'
+if ($env:LABCRON_LLM_DIR) { $Router = $env:LABCRON_LLM_DIR }
+$Lanzador = Join-Path $Orq 'scripts\lanzador.ps1'
+$Icono = Join-Path $Orq 'assets\labcron.ico'
+$RepoOrq = 'https://github.com/Labcron-x/orquestador-labcron.git'
+$RepoOrqCodex = 'https://github.com/Labcron-x/orquestar-codex.git'
+$CliNpm = @(
+  @{ Nombre = 'Codex'; Comando = 'codex'; Paquete = '@openai/codex'; Instalar = $true },
+  @{ Nombre = 'OpenCode'; Comando = 'opencode'; Paquete = 'opencode-ai'; Instalar = $false },
+  @{ Nombre = 'Gemini CLI'; Comando = 'gemini'; Paquete = '@google/gemini-cli'; Instalar = $false }
+)
+
+$log = Join-Path $env:TEMP 'labcron-instalar.log'
+try { Start-Transcript -Path $log -Append -Force | Out-Null } catch {}
+
+# ── Salida ─────────────────────────────────────────────────────────────
+function Write-Paso {
+  param([string]$Titulo)
+  $script:Paso++
+  Write-Host ''
+  Write-Host ('Paso {0} de {1}: {2}' -f $script:Paso, $script:Total, $Titulo) -ForegroundColor Cyan
+}
+
+# Estados: ok (✓), hecho (✓ tras instalar o actualizar), nuevo (↑ hay versión nueva), falta (✗), no (— no instalado).
+function Add-Resultado {
+  param([string]$Nombre, [string]$Estado, [string]$Nota = '')
+  $simbolo = @{ ok = '✓'; hecho = '✓'; nuevo = '↑'; falta = '✗'; no = '—' }[$Estado]
+  $color = @{ ok = 'Green'; hecho = 'Green'; nuevo = 'Yellow'; falta = 'Red'; no = 'DarkGray' }[$Estado]
+  $texto = $Nombre
+  if ($Nota) { $texto = $Nombre + ': ' + $Nota }
+  Write-Host ('  {0} {1}' -f $simbolo, $texto) -ForegroundColor $color
+  [void]$script:Resultados.Add([pscustomobject]@{ Nombre = $Nombre; Estado = $Estado; Nota = $Nota })
+}
+
+function Write-Progreso {
+  param([string]$Texto)
+  Write-Host ('  ↓ ' + $Texto) -ForegroundColor Yellow
+}
+
+# ── Utilidades ─────────────────────────────────────────────────────────
+function Test-Comando {
+  param([string]$Nombre)
+  return [bool](Get-Command $Nombre -ErrorAction SilentlyContinue)
+}
+
+# Recarga PATH desde el registro para ver lo que acaba de instalar winget o npm.
+function Update-Ruta {
+  $partes = @()
+  foreach ($origen in @('Machine', 'User')) {
+    $valor = [Environment]::GetEnvironmentVariable('Path', $origen)
+    if ($valor) { $partes += $valor.Split(';') }
+  }
+  $partes += $env:Path.Split(';')
+  $env:Path = (($partes | Where-Object { $_ } | Select-Object -Unique) -join ';')
+}
+
+function Invoke-Winget {
+  param([string]$Accion, [string]$Id)
+  & winget $Accion --id $Id -e --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+  Update-Ruta
+}
+
+function Test-WingetNuevo {
+  param([string]$Id)
+  if (-not (Test-Comando 'winget')) { return $false }
+  $salida = (& winget list --id $Id -e --upgrade-available --accept-source-agreements --disable-interactivity 2>$null) | Out-String
+  return ($salida -match [regex]::Escape($Id))
+}
+
+function Get-NodeMayor {
+  try {
+    $v = ((& node -v 2>$null) | Out-String).Trim().TrimStart('v')
+    return [int]($v.Split('.')[0])
+  } catch { return 0 }
+}
+
+# Git Bash: el bin\bash.exe de Git for Windows. Nunca System32\bash.exe, que es WSL.
+function Get-GitBash {
+  $candidatos = @()
+  $git = Get-Command git -ErrorAction SilentlyContinue
+  if ($git) {
+    $dir = Split-Path $git.Source -Parent
+    for ($i = 0; $i -lt 4; $i++) {
+      $candidatos += (Join-Path $dir 'bin\bash.exe')
+      $dir = Split-Path $dir -Parent
+      if (-not $dir) { break }
+    }
+  }
+  $candidatos += (Join-Path $env:ProgramFiles 'Git\bin\bash.exe')
+  if (${env:ProgramFiles(x86)}) { $candidatos += (Join-Path ${env:ProgramFiles(x86)} 'Git\bin\bash.exe') }
+  foreach ($c in $candidatos) {
+    if ((Test-Path $c) -and ($c -notmatch '\\System32\\')) { return $c }
+  }
+  return $null
+}
+
+function Invoke-Bash {
+  param([string]$Script, [string[]]$Argumentos = @())
+  $bash = Get-GitBash
+  if (-not $bash) { return $false }
+  & $bash ($Script.Replace('\', '/')) @Argumentos | Out-Host
+  return ($LASTEXITCODE -eq 0)
+}
+
+# Paquetes npm globales con versión nueva (npm outdated -g). Devuelve un objeto con una propiedad por paquete.
+function Get-NpmViejos {
+  if (-not (Test-Comando 'npm')) { return $null }
+  $json = ((& npm outdated -g --json 2>$null) | Out-String).Trim()
+  if (-not $json) { return $null }
+  try { return ($json | ConvertFrom-Json) } catch { return $null }
+}
+
+# Cuántos commits le faltan a un repo respecto de su rama remota. -1 si no se puede saber.
+function Get-Atraso {
+  param([string]$Ruta)
+  if (-not (Test-Path (Join-Path $Ruta '.git'))) { return -1 }
+  & git -C $Ruta fetch -q 2>$null | Out-Null
+  $n = ((& git -C $Ruta rev-list --count 'HEAD..@{u}' 2>$null) | Out-String).Trim()
+  if ($LASTEXITCODE -ne 0 -or -not $n) { return -1 }
+  return [int]$n
+}
+
+function Test-RepoLimpio {
+  param([string]$Ruta)
+  $cambios = ((& git -C $Ruta status --porcelain 2>$null) | Out-String).Trim()
+  return (-not $cambios)
+}
+
+# Clona si falta; si existe, limpio y con rama remota, trae lo nuevo con git pull --ff-only.
+function Sync-Repo {
+  param([string]$Nombre, [string]$Ruta, [string]$Url)
+  if (-not (Test-Path $Ruta)) {
+    if ($script:Modo -ne 'instalar') {
+      if ($script:Modo -eq 'revisar') { Add-Resultado $Nombre 'falta' 'lo instala este instalador' } else { Add-Resultado $Nombre 'no' 'no instalada' }
+      return $false
+    }
+    if (-not (Test-Comando 'git')) { Add-Resultado $Nombre 'falta' 'primero hace falta Git'; return $false }
+    Write-Progreso ('clonando ' + $Url)
+    New-Item -ItemType Directory -Path (Split-Path $Ruta -Parent) -Force | Out-Null
+    & git clone -q $Url $Ruta | Out-Host
+    if ($LASTEXITCODE -ne 0) { Add-Resultado $Nombre 'falta' ('git clone falló; reintenta: git clone ' + $Url + ' "' + $Ruta + '"'); return $false }
+    Add-Resultado $Nombre 'hecho' 'instalada'
+    return $true
+  }
+  if (-not (Test-Path (Join-Path $Ruta '.git'))) { Add-Resultado $Nombre 'ok' 'instalada (no es un repo git: no se actualiza)'; return $true }
+  $atraso = Get-Atraso $Ruta
+  if ($atraso -lt 0) { Add-Resultado $Nombre 'ok' 'instalada (sin rama remota: no se actualiza)'; return $true }
+  if ($atraso -eq 0) { Add-Resultado $Nombre 'ok' 'al día'; return $true }
+  if ($script:Modo -eq 'revisar') { Add-Resultado $Nombre 'nuevo' ('{0} cambios nuevos' -f $atraso); return $true }
+  if (-not (Test-RepoLimpio $Ruta)) { Add-Resultado $Nombre 'falta' 'tiene cambios locales: no la actualicé'; return $true }
+  & git -C $Ruta pull -q --ff-only | Out-Host
+  if ($LASTEXITCODE -ne 0) { Add-Resultado $Nombre 'falta' ('git pull falló; reintenta: git -C "' + $Ruta + '" pull --ff-only'); return $true }
+  Add-Resultado $Nombre 'hecho' ('actualizada ({0} cambios)' -f $atraso)
+  return $true
+}
+
+# Programa que se instala con winget: lo instala si falta (modo normal) y lo actualiza si hay versión nueva.
+function Sync-Winget {
+  param([string]$Nombre, [string]$Id, [scriptblock]$Presente)
+  if (-not (& $Presente)) {
+    if ($script:Modo -eq 'actualizar') { Add-Resultado $Nombre 'no' 'no instalado'; return }
+    if ($script:Modo -eq 'revisar') { Add-Resultado $Nombre 'falta' ('se instala con: winget install --id ' + $Id + ' -e'); return }
+    if (-not (Test-Comando 'winget')) { Add-Resultado $Nombre 'falta' 'primero hace falta winget (paso 1)'; return }
+    Write-Progreso ('instalando ' + $Nombre + ' con winget...')
+    Invoke-Winget 'install' $Id
+    if (& $Presente) { Add-Resultado $Nombre 'hecho' 'instalado' } else { Add-Resultado $Nombre 'falta' ('no se pudo instalar; reintenta: winget install --id ' + $Id + ' -e') }
+    return
+  }
+  if (-not (Test-WingetNuevo $Id)) { Add-Resultado $Nombre 'ok' 'al día'; return }
+  if ($script:Modo -eq 'revisar') { Add-Resultado $Nombre 'nuevo' 'hay versión nueva'; return }
+  Write-Progreso ('actualizando ' + $Nombre + ' con winget...')
+  Invoke-Winget 'upgrade' $Id
+  Add-Resultado $Nombre 'hecho' 'actualizado'
+}
+
+# ── Pasos ──────────────────────────────────────────────────────────────
+if ($script:Modo -ne 'actualizar') {
+  Write-Paso 'winget (Instalador de aplicación)'
+  if (Test-Comando 'winget') {
+    Add-Resultado 'winget' 'ok'
+  } else {
+    Add-Resultado 'winget' 'falta' 'instala "Instalador de aplicación" desde Microsoft Store y vuelve a correr este instalador'
+    if ($script:Modo -eq 'instalar') { try { Start-Process 'ms-windows-store://pdp/?ProductId=9NBLGGH4NNS1' } catch {} }
+  }
+}
+
+Write-Paso 'Git for Windows (incluye Git Bash)'
+Sync-Winget 'Git for Windows' 'Git.Git' { (Test-Comando 'git') -and [bool](Get-GitBash) }
+
+Write-Paso 'Node.js LTS (para los programas que se instalan con npm)'
+Sync-Winget 'Node.js' 'OpenJS.NodeJS.LTS' { (Test-Comando 'node') -and ((Get-NodeMayor) -ge 20) }
+
+Write-Paso 'Claude Code'
+if (-not (Test-Comando 'claude')) {
+  if ($script:Modo -eq 'actualizar') { Add-Resultado 'Claude Code' 'no' 'no instalado' }
+  elseif ($script:Modo -eq 'revisar') { Add-Resultado 'Claude Code' 'falta' 'se instala con: irm https://claude.ai/install.ps1 | iex' }
+  else {
+    Write-Progreso 'instalando con el instalador oficial...'
+    try {
+      [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+      Invoke-Expression (Invoke-RestMethod 'https://claude.ai/install.ps1')
+    } catch { Write-Host ('  ' + $_.Exception.Message) }
+    Update-Ruta
+    $local = Join-Path $Casa '.local\bin'
+    if ((-not (Test-Comando 'claude')) -and (Test-Path (Join-Path $local 'claude.exe'))) { $env:Path = $local + ';' + $env:Path }
+    if (Test-Comando 'claude') { Add-Resultado 'Claude Code' 'hecho' 'instalado' } else { Add-Resultado 'Claude Code' 'falta' 'no se pudo instalar; reintenta: irm https://claude.ai/install.ps1 | iex' }
+  }
+} elseif ($script:Modo -eq 'revisar') {
+  Add-Resultado 'Claude Code' 'ok' 'se actualiza con: claude update'
+} else {
+  Write-Progreso 'claude update'
+  & claude update
+  if ($LASTEXITCODE -eq 0) { Add-Resultado 'Claude Code' 'ok' 'al día' } else { Add-Resultado 'Claude Code' 'falta' 'claude update falló; reintenta: claude update' }
+}
+
+Write-Paso 'Codex, OpenCode y Gemini CLI (npm)'
+$viejos = Get-NpmViejos
+foreach ($cli in $CliNpm) {
+  $nombre = $cli.Nombre
+  if (-not (Test-Comando $cli.Comando)) {
+    if ($script:Modo -eq 'actualizar') { Add-Resultado $nombre 'no' 'no instalado'; continue }
+    if (-not $cli.Instalar) { Add-Resultado $nombre 'no' 'lo instala el orquestador (paso 6)'; continue }
+    if ($script:Modo -eq 'revisar') { Add-Resultado $nombre 'falta' ('se instala con: npm i -g ' + $cli.Paquete); continue }
+    if (-not (Test-Comando 'npm')) { Add-Resultado $nombre 'falta' 'primero hace falta Node.js'; continue }
+    Write-Progreso ('npm i -g ' + $cli.Paquete)
+    & npm i -g $cli.Paquete --loglevel=error
+    Update-Ruta
+    if (Test-Comando $cli.Comando) { Add-Resultado $nombre 'hecho' 'instalado' } else { Add-Resultado $nombre 'falta' ('no se pudo instalar; reintenta: npm i -g ' + $cli.Paquete) }
+    continue
+  }
+  $info = $null
+  if ($viejos) { $info = $viejos.PSObject.Properties[$cli.Paquete] }
+  if (-not $info) { Add-Resultado $nombre 'ok' 'al día'; continue }
+  $version = '{0} → {1}' -f $info.Value.current, $info.Value.latest
+  if ($script:Modo -eq 'revisar') { Add-Resultado $nombre 'nuevo' $version; continue }
+  Write-Progreso ('npm i -g ' + $cli.Paquete + '@latest')
+  & npm i -g ($cli.Paquete + '@latest') --loglevel=error
+  if ($LASTEXITCODE -eq 0) { Add-Resultado $nombre 'hecho' ('actualizado ' + $version) } else { Add-Resultado $nombre 'falta' ('reintenta: npm i -g ' + $cli.Paquete + '@latest') }
+}
+
+Write-Paso 'Orquestador (skill de Claude)'
+$hayOrq = Sync-Repo 'Skill orquestador' $Orq $RepoOrq
+if ($hayOrq -and ($script:Modo -ne 'revisar')) {
+  if ($script:Modo -eq 'instalar') {
+    Write-Progreso 'bash instalar.sh: agentes, MCP y router Labcron LLM (unos minutos)...'
+    $ok = Invoke-Bash (Join-Path $Orq 'instalar.sh') @('--agentes', 'opencode gemini-cli codex')
+    if ($ok) { Add-Resultado 'Configuración del orquestador' 'hecho' } else { Add-Resultado 'Configuración del orquestador' 'falta' ('reintenta en Git Bash: bash ~/.claude/skills/orquestar-agentes/instalar.sh --agentes "opencode gemini-cli codex"') }
+  } else {
+    $ok = Invoke-Bash (Join-Path $Orq 'scripts\actualizar.sh')
+    if ($ok) { Add-Resultado 'Configuración del orquestador' 'hecho' 'MCP al día' } else { Add-Resultado 'Configuración del orquestador' 'falta' 'reintenta en Git Bash: bash ~/.claude/skills/orquestar-agentes/scripts/actualizar.sh' }
+  }
+}
+
+Write-Paso 'orq-code (skill orquestar-codex)'
+$hayOrqCodex = Sync-Repo 'Skill orq-code' $OrqCodex $RepoOrqCodex
+if ($hayOrqCodex -and ($script:Modo -eq 'instalar')) {
+  $ok = Invoke-Bash (Join-Path $OrqCodex 'instalar.sh')
+  if ($ok) { Add-Resultado 'Configuración de orq-code' 'hecho' } else { Add-Resultado 'Configuración de orq-code' 'falta' 'reintenta en Git Bash: bash ~/.codex/skills/orquestar-codex/instalar.sh' }
+}
+
+Write-Paso 'Router Labcron LLM'
+$labcronSh = Join-Path $Orq 'scripts\labcron-llm.sh'
+if (-not (Test-Path (Join-Path $Router '.git'))) {
+  if ($script:Modo -eq 'actualizar') { Add-Resultado 'Router Labcron LLM' 'no' 'no instalado' }
+  else { Add-Resultado 'Router Labcron LLM' 'falta' 'lo instala el orquestador (paso 6)' }
+} else {
+  $atraso = Get-Atraso $Router
+  if ($atraso -le 0) { Add-Resultado 'Router Labcron LLM' 'ok' 'al día' }
+  elseif ($script:Modo -eq 'revisar') { Add-Resultado 'Router Labcron LLM' 'nuevo' ('{0} cambios nuevos' -f $atraso) }
+  else {
+    Write-Progreso 'labcron-llm.sh actualizar: baja, compila y reinicia el router (unos minutos)...'
+    $ok = Invoke-Bash $labcronSh @('actualizar')
+    if ($ok) { Add-Resultado 'Router Labcron LLM' 'hecho' ('actualizado ({0} cambios)' -f $atraso) } else { Add-Resultado 'Router Labcron LLM' 'falta' 'reintenta en Git Bash: bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh actualizar' }
+  }
+}
+
+if ($script:Modo -ne 'actualizar') {
+  Write-Paso 'Carpeta de proyectos'
+  $proyectos = Join-Path $Casa 'proyectos'
+  if (Test-Path $proyectos) { Add-Resultado 'Carpeta ~\proyectos' 'ok' }
+  elseif ($script:Modo -eq 'revisar') { Add-Resultado 'Carpeta ~\proyectos' 'falta' 'la crea este instalador' }
+  else {
+    New-Item -ItemType Directory -Path $proyectos -Force | Out-Null
+    Add-Resultado 'Carpeta ~\proyectos' 'hecho' 'creada; pon ahí tus proyectos'
+  }
+
+  Write-Paso 'Ícono "Labcron" (Escritorio y menú Inicio)'
+  $accesos = @(
+    (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Labcron.lnk'),
+    (Join-Path ([Environment]::GetFolderPath('Programs')) 'Labcron.lnk')
+  )
+  if ($script:Modo -eq 'revisar') {
+    if (($accesos | Where-Object { -not (Test-Path $_) }).Count -eq 0) { Add-Resultado 'Ícono Labcron' 'ok' }
+    else { Add-Resultado 'Ícono Labcron' 'falta' 'lo crea este instalador' }
+  } elseif (-not (Test-Path $Lanzador)) {
+    Add-Resultado 'Ícono Labcron' 'falta' 'falta el orquestador (paso 6)'
+  } else {
+    try {
+      $shell = New-Object -ComObject WScript.Shell
+      foreach ($lnk in $accesos) {
+        $acceso = $shell.CreateShortcut($lnk)
+        $acceso.TargetPath = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+        $acceso.Arguments = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $Lanzador + '"'
+        $acceso.WorkingDirectory = $Casa
+        if (Test-Path $Icono) { $acceso.IconLocation = $Icono + ',0' }
+        $acceso.Description = 'Labcron: abre Claude, Codex y el router Labcron LLM'
+        $acceso.Save()
+      }
+      Add-Resultado 'Ícono Labcron' 'hecho' 'en el Escritorio y en el menú Inicio'
+    } catch {
+      Add-Resultado 'Ícono Labcron' 'falta' ('no se pudo crear: ' + $_.Exception.Message)
+    }
+  }
+}
+
+Write-Paso 'Resumen'
+foreach ($r in $script:Resultados) {
+  $simbolo = @{ ok = '✓'; hecho = '✓'; nuevo = '↑'; falta = '✗'; no = '—' }[$r.Estado]
+  $color = @{ ok = 'Green'; hecho = 'Green'; nuevo = 'Yellow'; falta = 'Red'; no = 'DarkGray' }[$r.Estado]
+  Write-Host ('  {0} {1}' -f $simbolo, $r.Nombre) -ForegroundColor $color
+}
+$fallas = @($script:Resultados | Where-Object { $_.Estado -eq 'falta' }).Count
+$nuevos = @($script:Resultados | Where-Object { $_.Estado -eq 'nuevo' }).Count
+
+Write-Host ''
+if ($script:Modo -eq 'revisar') {
+  Write-Host 'Solo revisión: no se instaló ni se cambió nada.' -ForegroundColor Cyan
+  if ($fallas -gt 0 -or $nuevos -gt 0) { Write-Host 'Para instalar lo que falta y actualizar todo, corre el instalador sin -Revisar.' }
+} elseif ($script:Modo -eq 'instalar') {
+  Write-Host 'Lo que solo puedes hacer tú (una vez):' -ForegroundColor Cyan
+  Write-Host '  1. En el panel que se abre: crea tu cuenta local, agrega keys gratis de proveedores y copia la clave unificada.'
+  Write-Host '     Guárdala con: bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh clave <clave>'
+  Write-Host '  2. Abre claude en una terminal e inicia sesión.'
+  Write-Host '  3. Corre: codex login'
+  Write-Host 'Después usa el ícono Labcron del Escritorio para abrir Claude, Codex y el router.'
+  if (Test-Path $Lanzador) {
+    try { Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-File', $Lanzador) -WindowStyle Hidden } catch {}
+  }
+} else {
+  Write-Host 'Actualización terminada. El panel se recarga solo cuando el router vuelve.' -ForegroundColor Cyan
+}
+if ($fallas -gt 0) { Write-Host ('Pendientes (✗): {0}. Corrige lo indicado y vuelve a correr el instalador.' -f $fallas) -ForegroundColor Red }
+Write-Host ('Registro: ' + $log) -ForegroundColor DarkGray
+
+try { Stop-Transcript | Out-Null } catch {}
+# Con -File, termina con el código; con irm | iex no se usa exit, para no cerrar la ventana de PowerShell.
+if ($PSCommandPath) {
+  if ($fallas -gt 0) { exit 1 } else { exit 0 }
+}
