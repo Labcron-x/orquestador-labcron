@@ -48,6 +48,9 @@ Luego, en Claude Code:
 
 Y listo: Claude arma el plan, lanza a los agentes y te avisa cuando todo está integrado.
 
+¿PC con Windows desde cero? Usa el [instalador paso a paso](#instalar-en-windows-clientes-nuevos): instala todo lo que
+falta y deja el ícono **Labcron** en el Escritorio.
+
 ---
 
 ## Cómo funciona
@@ -68,6 +71,49 @@ Y listo: Claude arma el plan, lanza a los agentes y te avisa cuando todo está i
 Gemini CLI, Codex y **Labcron LLM** (`labcron`, la cuota gratis de decenas de proveedores), y puedes agregar otros.
 Sirve para cualquier proyecto y para consultas sueltas. Más detalle en
 [Qué puedes orquestar](#qué-puedes-orquestar).
+
+## Instalar en Windows (clientes nuevos)
+
+Un solo instalador deja todo listo y al día, paso a paso. Abre **PowerShell** (no hace falta como administrador) y
+pega:
+
+```powershell
+irm https://raw.githubusercontent.com/Labcron-x/orquestador-labcron/main/instalar.ps1 | iex
+```
+
+O baja [`Instalar-Labcron.cmd`](Instalar-Labcron.cmd) junto con [`instalar.ps1`](instalar.ps1) en la misma carpeta y
+haz doble clic.
+
+Muestra cada paso como "Paso N de 11" con ✓ (listo), ↓ (instalando), ↑ (hay versión nueva) o ✗ (falta, y qué hacer).
+Instala lo que falta y **actualiza lo que ya estaba**:
+
+1. winget (si falta, abre Microsoft Store para instalar "Instalador de aplicación").
+2. Git for Windows, que incluye Git Bash.
+3. Node.js LTS.
+4. Claude Code (instalador oficial) o, si ya está, `claude update`.
+5. Codex (y pone al día OpenCode y Gemini CLI si están).
+6. Esta skill (orquestador de Claude) con `instalar.sh`: agentes, MCP y el router **Labcron LLM** corriendo.
+7. La skill **orq-code** (`orquestar-codex`) para Codex.
+8. El router Labcron LLM al día.
+9. La carpeta `~\proyectos`, donde el panel busca tus proyectos.
+10. El ícono **Labcron** en el Escritorio y en el menú Inicio.
+11. Resumen, y lo único que queda para ti: crear tu cuenta y agregar keys en el panel, iniciar sesión en `claude` y
+    correr `codex login`. El instalador nunca pide contraseñas ni keys.
+
+Se puede volver a correr cuando quieras: completa lo que falte y actualiza el resto. El registro queda en
+`%TEMP%\labcron-instalar.log`.
+
+| Opción | Qué hace |
+|---|---|
+| `-Revisar` | Solo muestra qué falta y qué tiene versión nueva; no instala ni cambia nada |
+| `-Actualizar` | Solo actualiza lo que ya está instalado (es lo que abre el panel al elegir **Actualizar**) |
+
+Con las opciones, desde la carpeta del instalador: `powershell -ExecutionPolicy Bypass -File instalar.ps1 -Revisar`.
+Sin bajar nada: `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Labcron-x/orquestador-labcron/main/instalar.ps1))) -Revisar`.
+
+**El ícono Labcron** arranca el router si está apagado y abre el panel en `/inicio` como una app (ventana propia de
+Edge). Desde ahí eliges la carpeta del proyecto y abres **Claude**, **Claude gratis (Labcron)** u **orq-code (Codex)**
+en una terminal, y ves la lista de lo que falta, con un botón para completarlo.
 
 ## Instalar (cada persona del equipo)
 
