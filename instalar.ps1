@@ -3,7 +3,7 @@
 #   irm https://raw.githubusercontent.com/Labcron-x/orquestador-labcron/main/instalar.ps1 | iex
 #   (o doble clic en Instalar-Labcron.cmd)
 #
-# Sin opciones: instala lo que falta y actualiza lo que ya estaba. Se puede correr las veces que haga falta.
+# Sin opciones: instala los programas que faltan. Se puede correr las veces que haga falta.
 #   -Revisar     solo muestra qué falta (✗) y qué tiene versión nueva (↑); no instala ni cambia nada.
 #   -Actualizar  solo actualiza lo que ya está instalado (es lo que abre el panel al elegir "Actualizar").
 # Nunca pide contraseñas ni keys: las cuentas y las keys se cargan en el panel y en cada programa.
@@ -90,20 +90,6 @@ function Invoke-Winget {
   Update-Ruta
 }
 
-function Test-WingetNuevo {
-  param([string]$Id)
-  if (-not (Test-Comando 'winget')) { return $false }
-  $salida = (& winget list --id $Id -e --upgrade-available --accept-source-agreements --disable-interactivity 2>$null) | Out-String
-  return ($salida -match [regex]::Escape($Id))
-}
-
-function Get-NodeMayor {
-  try {
-    $v = ((& node -v 2>$null) | Out-String).Trim().TrimStart('v')
-    return [int]($v.Split('.')[0])
-  } catch { return 0 }
-}
-
 # Git Bash: el bin\bash.exe de Git for Windows. Nunca System32\bash.exe, que es WSL.
 function Get-GitBash {
   $candidatos = @()
@@ -184,7 +170,7 @@ function Sync-Repo {
   return $true
 }
 
-# Programa que se instala con winget: lo instala si falta (modo normal) y lo actualiza si hay versión nueva.
+# Programa que se instala con winget solo si falta en modo instalar.
 function Sync-Winget {
   param([string]$Nombre, [string]$Id, [scriptblock]$Presente)
   if (-not (& $Presente)) {
@@ -196,11 +182,7 @@ function Sync-Winget {
     if (& $Presente) { Add-Resultado $Nombre 'hecho' 'instalado' } else { Add-Resultado $Nombre 'falta' ('no se pudo instalar; reintenta: winget install --id ' + $Id + ' -e') }
     return
   }
-  if (-not (Test-WingetNuevo $Id)) { Add-Resultado $Nombre 'ok' 'al día'; return }
-  if ($script:Modo -eq 'revisar') { Add-Resultado $Nombre 'nuevo' 'hay versión nueva'; return }
-  Write-Progreso ('actualizando ' + $Nombre + ' con winget...')
-  Invoke-Winget 'upgrade' $Id
-  Add-Resultado $Nombre 'hecho' 'actualizado'
+  Add-Resultado $Nombre 'ok' 'ya instalado; no se toca'
 }
 
 # ── Pasos ──────────────────────────────────────────────────────────────
@@ -218,7 +200,16 @@ Write-Paso 'Git for Windows (incluye Git Bash)'
 Sync-Winget 'Git for Windows' 'Git.Git' { (Test-Comando 'git') -and [bool](Get-GitBash) }
 
 Write-Paso 'Node.js LTS (para los programas que se instalan con npm)'
-Sync-Winget 'Node.js' 'OpenJS.NodeJS.LTS' { (Test-Comando 'node') -and ((Get-NodeMayor) -ge 20) }
+$versionNode = ''
+$script:NodeMayor = $null
+if (Test-Comando 'node') { $versionNode = ((& node -v 2>$null) | Out-String).Trim() }
+if ($versionNode -match '^v?([0-9]+)\.') { $script:NodeMayor = [int]$Matches[1] }
+$nodeAntiguo = ($null -ne $script:NodeMayor) -and ($script:NodeMayor -lt 20)
+if ($nodeAntiguo) {
+  Add-Resultado 'Node.js' 'falta' ('tienes Node {0}; Codex, OpenCode y Gemini CLI necesitan 20 o más. No lo cambiamos para no afectar tus proyectos: actualízalo tú y vuelve a correr el instalador' -f $versionNode)
+} else {
+  Sync-Winget 'Node.js' 'OpenJS.NodeJS.LTS' { Test-Comando 'node' }
+}
 
 Write-Paso 'Claude Code'
 if (-not (Test-Comando 'claude')) {
@@ -235,6 +226,8 @@ if (-not (Test-Comando 'claude')) {
     if ((-not (Test-Comando 'claude')) -and (Test-Path (Join-Path $local 'claude.exe'))) { $env:Path = $local + ';' + $env:Path }
     if (Test-Comando 'claude') { Add-Resultado 'Claude Code' 'hecho' 'instalado' } else { Add-Resultado 'Claude Code' 'falta' 'no se pudo instalar; reintenta: irm https://claude.ai/install.ps1 | iex' }
   }
+} elseif ($script:Modo -eq 'instalar') {
+  Add-Resultado 'Claude Code' 'ok' 'ya instalado'
 } elseif ($script:Modo -eq 'revisar') {
   Add-Resultado 'Claude Code' 'ok' 'se actualiza con: claude update'
 } else {
@@ -244,10 +237,12 @@ if (-not (Test-Comando 'claude')) {
 }
 
 Write-Paso 'Codex, OpenCode y Gemini CLI (npm)'
-$viejos = Get-NpmViejos
+$viejos = $null
+if ($script:Modo -ne 'instalar') { $viejos = Get-NpmViejos }
 foreach ($cli in $CliNpm) {
   $nombre = $cli.Nombre
   if (-not (Test-Comando $cli.Comando)) {
+    if ($nodeAntiguo) { Add-Resultado $nombre 'falta' 'necesita Node 20 o más (ver paso de Node)'; continue }
     if ($script:Modo -eq 'actualizar') { Add-Resultado $nombre 'no' 'no instalado'; continue }
     if (-not $cli.Instalar) { Add-Resultado $nombre 'no' 'lo instala el orquestador (paso 6)'; continue }
     if ($script:Modo -eq 'revisar') { Add-Resultado $nombre 'falta' ('se instala con: npm i -g ' + $cli.Paquete); continue }
@@ -258,11 +253,13 @@ foreach ($cli in $CliNpm) {
     if (Test-Comando $cli.Comando) { Add-Resultado $nombre 'hecho' 'instalado' } else { Add-Resultado $nombre 'falta' ('no se pudo instalar; reintenta: npm i -g ' + $cli.Paquete) }
     continue
   }
+  if ($script:Modo -eq 'instalar') { Add-Resultado $nombre 'ok' 'ya instalado'; continue }
   $info = $null
   if ($viejos) { $info = $viejos.PSObject.Properties[$cli.Paquete] }
   if (-not $info) { Add-Resultado $nombre 'ok' 'al día'; continue }
   $version = '{0} → {1}' -f $info.Value.current, $info.Value.latest
   if ($script:Modo -eq 'revisar') { Add-Resultado $nombre 'nuevo' $version; continue }
+  if ($nodeAntiguo) { Add-Resultado $nombre 'falta' 'necesita Node 20 o más (ver paso de Node)'; continue }
   Write-Progreso ('npm i -g ' + $cli.Paquete + '@latest')
   & npm i -g ($cli.Paquete + '@latest') --loglevel=error
   if ($LASTEXITCODE -eq 0) { Add-Resultado $nombre 'hecho' ('actualizado ' + $version) } else { Add-Resultado $nombre 'falta' ('reintenta: npm i -g ' + $cli.Paquete + '@latest') }
