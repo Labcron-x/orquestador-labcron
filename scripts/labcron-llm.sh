@@ -8,7 +8,8 @@
 #      labcron-llm.sh clave <clave> guarda la clave unificada en tu config personal (la comprueba si el router está arriba)
 #      labcron-llm.sh configurar    agrega el proveedor "labcron" a OpenCode
 #      labcron-llm.sh prueba        estado + una llamada real a /v1/chat/completions
-#      labcron-llm.sh actualizar    git pull del router, recompila y reinicia
+#      labcron-llm.sh actualizar    sincroniza el router con GitHub, recompila y reinicia
+#      con LABCRON_LLM_DESARROLLO=1 nunca toca una copia del router con cambios propios
 set -u
 source "$(dirname "$0")/comun.sh" ""
 URL=${LABCRON_URL:-${FREELLM_URL:-http://localhost:3001}}; URL=${URL%/}
@@ -120,7 +121,7 @@ iniciar() {
   local ocupado
   ocupado=$(ocupante)
   if [ -n "$ocupado" ]; then
-    echo "El puerto $PUERTO lo usa $ocupado. Labcron no lo cierra: cierra ese programa o elige otro puerto con LABCRON_URL=http://localhost:<puerto> en ~/.config/orquestar-agentes/config y vuelve a correr el instalador."
+    echo "El puerto $PUERTO lo usa $ocupado. Labcron no lo cierra: cierra ese programa o elige otro puerto con LABCRON_URL=http://localhost:<puerto> en $CONFIG y vuelve a correr el instalador."
     return 1
   fi
   [ -f "$DIR/server/dist/index.js" ] && [ -f "$DIR/client/dist/index.html" ]     || { echo "El router o su panel no están compilados en $DIR. Corre: bash $DIR_SCRIPTS/labcron-llm.sh instalar"; return 1; }
@@ -189,6 +190,7 @@ configurar() { LABCRON_URL=$URL node_cualquiera "$DIR_SCRIPTS/configurar-agentes
 
 # Comando global "claude-labcron" (bash y Windows) en la carpeta de binarios globales de npm, que ya está en el PATH.
 instalar_comando() {
+  [ -f "$DIR_SCRIPTS/claude-labcron.sh" ] || return 0
   local bin; bin=$(npm prefix -g 2>/dev/null) || return 0
   [ -n "$WIN" ] || bin="$bin/bin"
   [ -d "$bin" ] || return 0
@@ -202,10 +204,41 @@ instalar_comando() {
   echo "Comando claude-labcron instalado en $bin"
 }
 
+compilar() {
+  ( cd "$DIR" &&
+    { con_node npm ci --no-audit --no-fund --loglevel=error ||
+      { sleep 5; con_node npm ci --no-audit --no-fund --loglevel=error; }; } &&
+    con_node npm run build --silent ) > "$DIR/instalacion.log" 2>&1
+}
+
+poner_al_dia() {
+  local rama cambios fecha
+  git -C "$DIR" fetch -q origin main \
+    || { echo "No pude bajar la versión nueva del router (¿sin internet?)"; return 1; }
+  if rama=$(git -C "$DIR" branch --show-current) &&
+     cambios=$(git -C "$DIR" status --porcelain --untracked-files=no); then
+    if [ "$rama" = main ] && [ -z "$cambios" ] && git -C "$DIR" merge-base --is-ancestor HEAD origin/main; then
+      git -C "$DIR" merge -q --ff-only --no-overwrite-ignore origin/main && return 0
+    elif [ "${LABCRON_LLM_DESARROLLO:-}" = 1 ]; then
+      echo "La copia del router tiene cambios propios o se separó de GitHub; en modo desarrollo no la toco (LABCRON_LLM_DESARROLLO=1)."
+      return 1
+    elif fecha=$(date +%Y%m%d-%H%M%S) &&
+         { [ -z "$cambios" ] || git -C "$DIR" stash push -q -m "labcron: respaldo $fecha"; } &&
+         git -C "$DIR" branch -f "respaldo-$fecha" HEAD &&
+         git -C "$DIR" checkout -q --no-overwrite-ignore -B main origin/main; then
+      echo "La copia del router tenía cambios propios: quedaron en la rama respaldo-$fecha (y en git stash si había archivos modificados). La puse igual a GitHub."
+      return 0
+    fi
+  fi
+  echo "No pude poner el router al día con GitHub. Mira: git -C \"$DIR\" status"
+  return 1
+}
+
 instalar() {
   command -v git >/dev/null || { echo "Falta git"; return 1; }
   if [ -d "$DIR/.git" ]; then
     echo "Router ya clonado en $DIR"
+    poner_al_dia || return 1
   else
     echo "Clonando $REPO en $DIR..."
     git clone -q "$REPO" "$DIR" || { echo "No pude clonar $REPO. Si el repo es privado, pide acceso al dueño (o usa: gh auth login)."; return 1; }
@@ -219,13 +252,22 @@ instalar() {
   else
     fijar_puerto || return 1
   fi
-  if vivo local; then
-    detener >/dev/null || { echo "No pude detener Labcron en $URL"; return 1; }
+  local commit
+  if [ -f "$DIR/node_modules/.labcron-compilado" ] &&
+     commit=$(git -C "$DIR" rev-parse HEAD) &&
+     [ "$(cat "$DIR/node_modules/.labcron-compilado")" = "$commit" ] &&
+     [ -f "$DIR/server/dist/index.js" ] && [ -f "$DIR/client/dist/index.html" ]; then
+    echo "El router ya está compilado en esta versión: no recompilo."
+  else
+    if vivo local; then
+      detener >/dev/null || { echo "No pude detener Labcron en $URL"; return 1; }
+    fi
+    echo "Instalando dependencias y compilando (unos minutos)..."
+    compilar \
+      || { echo "Falló la instalación o la compilación. Mira $DIR/instalacion.log"; tail -15 "$DIR/instalacion.log"; return 1; }
+    git -C "$DIR" rev-parse HEAD > "$DIR/node_modules/.labcron-compilado" || return 1
+    [ -f "$DIR/client/dist/index.html" ] || { echo "La compilación no generó el panel (client/dist). Mira $DIR/instalacion.log"; return 1; }
   fi
-  echo "Instalando dependencias y compilando (unos minutos)..."
-  ( cd "$DIR" && con_node npm install --no-audit --no-fund --loglevel=error && con_node npm run build --silent ) > "$DIR/instalacion.log" 2>&1 \
-    || { echo "Falló la instalación o la compilación. Mira $DIR/instalacion.log"; tail -15 "$DIR/instalacion.log"; return 1; }
-  [ -f "$DIR/client/dist/index.html" ] || { echo "La compilación no generó el panel (client/dist). Mira $DIR/instalacion.log"; return 1; }
   recompilar_si_cambio_node || return 1
   if ! command -v opencode >/dev/null; then
     echo "Instalando OpenCode (npm i -g opencode-ai)..."
@@ -277,10 +319,11 @@ EOF
 actualizar() {
   [ -d "$DIR/.git" ] || { echo "No está instalado en $DIR"; return 1; }
   buscar_node || { descargar_node && buscar_node; } || { echo "No pude conseguir el Node portátil del router"; return 1; }
-  git -C "$DIR" pull -q --ff-only || { echo "git pull falló (¿cambios locales?)"; return 1; }
+  poner_al_dia || return 1
   detener >/dev/null || { echo "No pude detener Labcron en $URL"; return 1; }
-  ( cd "$DIR" && con_node npm install --no-audit --no-fund --loglevel=error && con_node npm run build --silent ) > "$DIR/instalacion.log" 2>&1 \
+  compilar \
     || { echo "Falló la compilación. Mira $DIR/instalacion.log"; return 1; }
+  git -C "$DIR" rev-parse HEAD > "$DIR/node_modules/.labcron-compilado" || return 1
   recompilar_si_cambio_node || return 1
   iniciar
 }

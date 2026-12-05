@@ -112,10 +112,38 @@ function Get-GitBash {
 
 function Invoke-Bash {
   param([string]$Script, [string[]]$Argumentos = @())
+  $script:SalidaBash = @()
   $bash = Get-GitBash
   if (-not $bash) { return $false }
-  & $bash ($Script.Replace('\', '/')) @Argumentos | Out-Host
+  $script:SalidaBash = @(& $bash ($Script.Replace('\', '/')) @Argumentos 2>&1 | ForEach-Object {
+    $linea = [string]$_
+    Write-Host $linea
+    $linea -replace '\x1b\[[0-9;]*m', ''
+  })
   return ($LASTEXITCODE -eq 0)
+}
+
+function Get-MotivoBash {
+  $motivo = ''
+  $errorGenerico = ''
+  $bloqueNpm = $false
+  foreach ($linea in $script:SalidaBash) {
+    $linea = $linea.Trim()
+    if ($linea -cmatch '^npm error(?:\s|$)') {
+      if (-not $bloqueNpm -and $linea -notmatch '^npm error\s+(A complete log|Log files were not written)\b') {
+        $motivo = $linea
+      }
+      $bloqueNpm = $true
+      continue
+    }
+    $bloqueNpm = $false
+    # instalar.sh imprime este recordatorio también después de un error del router.
+    if ($linea -ceq 'Falta solo iniciar sesión una vez en cada CLI que vayas a usar (en tu terminal):') { continue }
+    if ($linea -cmatch '^(Falta |No pude|Falló|El puerto|fatal:|La compilación)') { $motivo = $linea }
+    elseif ($linea -cmatch '^ERROR') { $errorGenerico = $linea }
+  }
+  if (-not $motivo) { $motivo = $errorGenerico }
+  return $motivo.Substring(0, [Math]::Min(160, $motivo.Length))
 }
 
 # Paquetes npm globales con versión nueva (npm outdated -g). Devuelve un objeto con una propiedad por paquete.
@@ -267,11 +295,19 @@ foreach ($cli in $CliNpm) {
 
 Write-Paso 'Orquestador (skill de Claude)'
 $hayOrq = Sync-Repo 'Skill orquestador' $Orq $RepoOrq
+$falloConfigOrq = $false
 if ($hayOrq -and ($script:Modo -ne 'revisar')) {
   if ($script:Modo -eq 'instalar') {
     Write-Progreso 'bash instalar.sh: agentes, MCP y router Labcron LLM (unos minutos)...'
     $ok = Invoke-Bash (Join-Path $Orq 'instalar.sh') @('--agentes', 'opencode gemini-cli codex')
-    if ($ok) { Add-Resultado 'Configuración del orquestador' 'hecho' } else { Add-Resultado 'Configuración del orquestador' 'falta' ('reintenta en Git Bash: bash ~/.claude/skills/orquestar-agentes/instalar.sh --agentes "opencode gemini-cli codex"') }
+    if ($ok) { Add-Resultado 'Configuración del orquestador' 'hecho' }
+    else {
+      $falloConfigOrq = $true
+      $comando = 'bash ~/.claude/skills/orquestar-agentes/instalar.sh --agentes "opencode gemini-cli codex"'
+      $motivo = Get-MotivoBash
+      $nota = if ($motivo) { "$motivo · reintenta: $comando" } else { "reintenta en Git Bash: $comando" }
+      Add-Resultado 'Configuración del orquestador' 'falta' $nota
+    }
   } else {
     $ok = Invoke-Bash (Join-Path $Orq 'scripts\actualizar.sh')
     if ($ok) { Add-Resultado 'Configuración del orquestador' 'hecho' 'MCP al día' } else { Add-Resultado 'Configuración del orquestador' 'falta' 'reintenta en Git Bash: bash ~/.claude/skills/orquestar-agentes/scripts/actualizar.sh' }
@@ -282,13 +318,20 @@ Write-Paso 'orq-code (skill orquestar-codex)'
 $hayOrqCodex = Sync-Repo 'Skill orq-code' $OrqCodex $RepoOrqCodex
 if ($hayOrqCodex -and ($script:Modo -eq 'instalar')) {
   $ok = Invoke-Bash (Join-Path $OrqCodex 'instalar.sh')
-  if ($ok) { Add-Resultado 'Configuración de orq-code' 'hecho' } else { Add-Resultado 'Configuración de orq-code' 'falta' 'reintenta en Git Bash: bash ~/.codex/skills/orquestar-codex/instalar.sh' }
+  if ($ok) { Add-Resultado 'Configuración de orq-code' 'hecho' }
+  else {
+    $comando = 'bash ~/.codex/skills/orquestar-codex/instalar.sh'
+    $motivo = Get-MotivoBash
+    $nota = if ($motivo) { "$motivo · reintenta: $comando" } else { "reintenta en Git Bash: $comando" }
+    Add-Resultado 'Configuración de orq-code' 'falta' $nota
+  }
 }
 
 Write-Paso 'Router Labcron LLM'
 $labcronSh = Join-Path $Orq 'scripts\labcron-llm.sh'
 if (-not (Test-Path (Join-Path $Router '.git'))) {
   if ($script:Modo -eq 'actualizar') { Add-Resultado 'Router Labcron LLM' 'no' 'no instalado' }
+  elseif ($script:Modo -eq 'instalar' -and $falloConfigOrq) { Add-Resultado 'Router Labcron LLM' 'falta' 'no se instaló porque falló la configuración del orquestador (ver arriba)' }
   else { Add-Resultado 'Router Labcron LLM' 'falta' 'lo instala el orquestador (paso 6)' }
 } else {
   $atraso = Get-Atraso $Router
@@ -297,7 +340,13 @@ if (-not (Test-Path (Join-Path $Router '.git'))) {
   else {
     Write-Progreso 'labcron-llm.sh actualizar: baja, compila y reinicia el router (unos minutos)...'
     $ok = Invoke-Bash $labcronSh @('actualizar')
-    if ($ok) { Add-Resultado 'Router Labcron LLM' 'hecho' ('actualizado ({0} cambios)' -f $atraso) } else { Add-Resultado 'Router Labcron LLM' 'falta' 'reintenta en Git Bash: bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh actualizar' }
+    if ($ok) { Add-Resultado 'Router Labcron LLM' 'hecho' ('actualizado ({0} cambios)' -f $atraso) }
+    else {
+      $comando = 'bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh actualizar'
+      $motivo = Get-MotivoBash
+      $nota = if ($motivo) { "$motivo · reintenta: $comando" } else { "reintenta en Git Bash: $comando" }
+      Add-Resultado 'Router Labcron LLM' 'falta' $nota
+    }
   }
 }
 
@@ -356,7 +405,9 @@ Write-Paso 'Resumen'
 foreach ($r in $script:Resultados) {
   $simbolo = @{ ok = '✓'; hecho = '✓'; nuevo = '↑'; falta = '✗'; no = '—' }[$r.Estado]
   $color = @{ ok = 'Green'; hecho = 'Green'; nuevo = 'Yellow'; falta = 'Red'; no = 'DarkGray' }[$r.Estado]
-  Write-Host ('  {0} {1}' -f $simbolo, $r.Nombre) -ForegroundColor $color
+  $texto = $r.Nombre
+  if ($r.Estado -eq 'falta' -and $r.Nota) { $texto = $r.Nombre + ': ' + $r.Nota }
+  Write-Host ('  {0} {1}' -f $simbolo, $texto) -ForegroundColor $color
 }
 $fallas = @($script:Resultados | Where-Object { $_.Estado -eq 'falta' }).Count
 $nuevos = @($script:Resultados | Where-Object { $_.Estado -eq 'nuevo' }).Count
