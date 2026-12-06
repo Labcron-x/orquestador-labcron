@@ -120,7 +120,9 @@ Documentos opcionales: vuelve a correr instalar.sh con --documentos (Python + pa
 (lo mismo más LibreOffice, ~800 MB más, para pasar a PDF y recalcular fórmulas de Excel).
 Después, en Claude Code: /orquestar-agentes <lo que quieras hacer>
 EOF
-if [ "${LABCRON_OK:-0}" = 1 ] && [ "$CLAVE" = 0 ]; then
+if [ "${LABCRON_SIN_PANEL:-}" = 1 ]; then
+  echo "El panel Labcron se abre al terminar el instalador: ahí completas cuenta, keys y clave."
+elif [ "${LABCRON_OK:-0}" = 1 ] && [ "$CLAVE" = 0 ]; then
   echo
   echo "Labcron LLM ya tiene tu clave: no hace falta configurarla de nuevo."
 elif [ "${LABCRON_OK:-0}" = 1 ] && [ "$CLAVE" = 4 ]; then
