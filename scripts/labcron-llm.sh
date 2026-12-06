@@ -23,6 +23,16 @@ PUERTO=$(printf '%s' "$URL" | sed -nE 's#^https?://[^/:]+:([0-9]+).*#\1#p'); PUE
 LOG="$DIR/labcron.log"
 MODELO=${LABCRON_MODELO:-labcron/auto:balanced}; MODELO=${MODELO#labcron/}
 WIN=""; case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) WIN=1 ;; esac
+if [ -z "${npm_config_better_sqlite3_local_prebuilds+x}" ]; then
+  if [ -n "$WIN" ]; then
+    npm_config_better_sqlite3_local_prebuilds=$(cygpath -aw -- "$DIR/vendor/prebuilds") || exit 1
+  elif [[ "$DIR" = /* ]]; then
+    npm_config_better_sqlite3_local_prebuilds="$DIR/vendor/prebuilds"
+  else
+    npm_config_better_sqlite3_local_prebuilds="$PWD/$DIR/vendor/prebuilds"
+  fi
+fi
+export npm_config_better_sqlite3_local_prebuilds
 
 vivo() {
   local respuesta codigo origen destino puerto modo=${1:-}
