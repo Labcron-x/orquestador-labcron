@@ -92,6 +92,7 @@ En el panel, sección **Orquestador** (http://localhost:3001/orquestador):
 |---|---|
 | *(sin argumento)* | Estado: router, OpenCode, clave, modelos listos y qué falta |
 | `instalar` | Todo lo del paso 1; se puede repetir sin problema |
+| `reparar` | Reinstala el router desde cero y conserva tu cuenta, tus keys y tu base |
 | `iniciar` / `detener` | Arranca o detiene el router (queda en segundo plano aunque cierres la terminal) |
 | `panel` | Abre el panel (y arranca el router si hace falta) |
 | `clave <clave>` | Guarda la clave unificada (la comprueba antes) |
