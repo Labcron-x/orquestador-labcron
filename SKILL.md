@@ -14,7 +14,7 @@ desde PowerShell `~` no se expande y `bash` puede ser el de WSL) y escribe la ru
 variables no pasan de una llamada a otra. Entrada única opcional: `bash $S/scripts/orq.sh <comando> [args]`
 (`orq lanzar`, `orq integrar`, `orq consumo`...). **Al empezar la sesión** corre una sola vez, desde la carpeta de
 trabajo, `bash $S/scripts/inicio.sh`: actualiza la skill (git pull, MCP nuevos y, si Labcron LLM está instalado, lo
-arranca y abre su panel; si dice "reinicia Claude Code", avísale al usuario), dice qué agentes están instalados, su
+arranca, sin abrir su panel; si dice "reinicia Claude Code", avísale al usuario), dice qué agentes están instalados, su
 modelo y para qué es fuerte cada uno y, si la carpeta es un repo con `docs/agentes/ESTADO.md`, muestra su "Siguiente
 paso", las tareas abiertas del tablero, los cambios sin commit y los worktrees `wt-*` que quedaron. No corras aparte
 `actualizar.sh` ni `agentes.sh` (`agentes.sh <agente>` lista los modelos de uno). **Sin tarea** (te invocaron sin pedir
