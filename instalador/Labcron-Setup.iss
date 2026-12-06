@@ -18,6 +18,12 @@ VersionInfoDescription=Labcron Setup
 CreateAppDir=no
 Uninstallable=no
 PrivilegesRequired=lowest
+#if Ver >= EncodeVer(6,7,0)
+; Inno 6.7+ activa RedirectionGuard y, con PrivilegesRequired=lowest, lo heredan los procesos de [Run]:
+; Windows les bloquea atravesar junctions creadas sin privilegios (error 448, "UNKNOWN -4094" en Node).
+; npm enlaza los workspaces del router con junctions (node_modules\labcron) y npm ci fallaba siempre.
+RedirectionGuard=no
+#endif
 OutputDir=Output
 OutputBaseFilename=Labcron-Setup
 SetupIconFile=..\assets\labcron.ico
