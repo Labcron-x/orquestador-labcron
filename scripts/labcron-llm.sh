@@ -3,6 +3,7 @@
 # Uso: labcron-llm.sh               estado (router, clave, OpenCode, modelos listos) y qué falta
 #      labcron-llm.sh instalar      clona el router, Node 22 si hace falta, compila, instala OpenCode, configura y arranca
 #      labcron-llm.sh reparar       reinstala el router desde cero y conserva la cuenta, las keys y la base
+#      labcron-llm.sh desinstalar   respalda la cuenta, las keys y la base, y quita el router y sus archivos locales
 #      labcron-llm.sh iniciar       arranca el router en segundo plano (si está apagado) y espera a que responda
 #      labcron-llm.sh detener       detiene el router
 #      labcron-llm.sh panel         abre el panel en el navegador (cuenta local, keys de proveedores, clave unificada)
@@ -241,6 +242,238 @@ reparar() {
   apagar_para_reparar || { echo "No pude detener los procesos de Labcron en $DIR."; return 1; }
   limpiar_para_reparar || return 1
   instalar reparar
+}
+
+# Trabaja con rutas físicas y normaliza también las unidades y mayúsculas de Windows.
+ruta_fisica() (
+  cd -- "$1" && if [ -n "$WIN" ]; then cygpath -am "$(pwd -P)" | tr '[:upper:]' '[:lower:]'; else pwd -P; fi
+)
+
+informar_respaldo() {
+  local ruta=$1
+  [ -z "$WIN" ] || ruta=$(cygpath -aw "$ruta") || return 1
+  echo "Respaldo: $ruta"
+  echo 'Para restaurar, vuelve a instalar y deja el router apagado. Copia router/.env y router/data a ~/labcron-llmapi/.env y ~/labcron-llmapi/server/data, respectivamente, y arranca el router.'
+  echo 'Guarda .env y data juntos: .env contiene la clave que descifra las keys de la base.'
+  echo 'Puedes restaurar config en la ruta de tu configuración personal y consultas en ~/.labcron/consultas.'
+}
+
+desinstalar() (
+  local casa router protegida ruta respaldo origen destino nombre bin script_cmd script_instalado script_shim script_bash
+  local labcron="$HOME/.labcron" skill_instalada="$HOME/.claude/skills/orquestar-agentes"
+  local config_normal="$HOME/.config/orquestar-agentes/config"
+  local -a borrar=("$labcron" "$NODE_DIR")
+  casa=$(ruta_fisica "$HOME") || return 1
+  case $casa in ''|/|*:/) echo "Carpeta de usuario insegura: $HOME."; return 1 ;; esac
+  if [ -n "${LABCRON_PERFIL_DESINSTALAR:-}" ] && [ "$casa" != "$(ruta_fisica "$LABCRON_PERFIL_DESINSTALAR")" ]; then
+    echo "La carpeta de usuario de Git Bash no coincide con la del instalador: $HOME."
+    return 1
+  fi
+  if [ -e "$DIR" ] || [ -L "$DIR" ]; then
+    if [ -L "${DIR%/}" ] || ! router=$(ruta_fisica "$DIR") ||
+       [[ -z "$router" || "$router" == / || "$router" == *:/ || "$casa/" == "${router%/}/"* ]]; then
+      echo "Ruta del router insegura: $DIR."
+      return 1
+    fi
+    for protegida in "$HOME/proyectos" "$HOME/.claude" "$HOME/.codex" "$HOME/.config" \
+      "$HOME/.gemini" "$labcron" "$NODE_DIR" "${CODEX_HOME:-$HOME/.codex}"; do
+      [ -d "$protegida" ] || continue
+      protegida=$(ruta_fisica "$protegida") || return 1
+      if [[ "$router/" == "${protegida%/}/"* || "$protegida/" == "$router/"* ]]; then
+        echo "Ruta del router insegura: $DIR."
+        return 1
+      fi
+    done
+    if [ ! -e "$DIR/.git" ] || [ ! -f "$DIR/package.json" ]; then
+      echo "No pude identificar el router en $DIR: faltan .git o package.json."
+      return 1
+    fi
+    borrar=("$DIR" "${borrar[@]}")
+  fi
+  apagar_para_reparar || { echo "No pude detener los procesos de Labcron en $DIR."; return 1; }
+
+  umask 077
+  respaldo="$HOME/Labcron-respaldo-$(date +%Y%m%d-%H%M%S)"
+  mkdir -- "$respaldo" && mkdir -- "$respaldo/router" ||
+    { echo "No pude crear el respaldo en $respaldo."; return 1; }
+  for nombre in env data config consultas config-predeterminada; do
+    case $nombre in
+      env) origen="$DIR/.env"; destino=router/.env ;;
+      data) origen="$DIR/server/data"; destino=router/data ;;
+      config) origen="$CONFIG"; destino=config ;;
+      consultas) origen="$labcron/consultas"; destino=consultas ;;
+      config-predeterminada)
+        origen="$config_normal"; destino=$nombre
+        [ "$origen" -ef "$CONFIG" ] && continue ;;
+    esac
+    if [ -e "$origen" ] || [ -L "$origen" ]; then
+      if ! cp -RL -- "$origen" "$respaldo/$destino"; then
+        echo "No pude respaldar $origen. Respaldo incompleto en $respaldo."
+        return 1
+      fi
+    fi
+  done
+  if command -v npm >/dev/null && bin=$(npm prefix -g 2>/dev/null) && [ -n "$bin" ]; then
+    [ -n "$WIN" ] || bin="$bin/bin"
+    ruta="$bin/claude-labcron"
+    if [ -f "$ruta" ]; then
+      if [ -n "$WIN" ]; then
+        script_shim=$(sed -nE 's/^exec bash "([^"]+)" "\$@"\r?$/\1/p' "$ruta")
+        [ -z "$script_shim" ] || script_shim=$(cygpath -am -- "$script_shim") || script_shim=
+      fi
+      for script_instalado in "$DIR_SCRIPTS/claude-labcron.sh" "$skill_instalada/scripts/claude-labcron.sh"; do
+        if [ -n "$WIN" ]; then
+          [ -n "$script_shim" ] || break
+          script_bash=$(cygpath -am -- "$script_instalado") || continue
+          [ "${script_shim,,}" = "${script_bash,,}" ] || continue
+        else
+          tr -d '\r' < "$ruta" | grep -Fxq -- "exec bash \"$script_instalado\" \"\$@\"" || continue
+        fi
+        borrar+=("$ruta")
+        break
+      done
+    fi
+    if [ -n "$WIN" ]; then
+      ruta="$bin/claude-labcron.cmd"
+      for script_instalado in "$DIR_SCRIPTS/claude-labcron.sh" "$skill_instalada/scripts/claude-labcron.sh"; do
+        script_cmd=$(cygpath -aw "$script_instalado") || return 1
+        if [ -f "$ruta" ] && tr -d '\r' < "$ruta" | grep -Fiq -- "\"$script_cmd\" %*"; then
+          borrar+=("$ruta")
+          break
+        fi
+      done
+    fi
+  else
+    echo 'quítalo a mano: prefijo global de npm → claude-labcron y claude-labcron.cmd, si apuntan a la skill'
+  fi
+  for nombre in crear-noticias disenar-posts disenar-videos; do
+    ruta="$HOME/.claude/skills/$nombre"
+    if [ -L "$HOME/.claude" ] || [ -L "$HOME/.claude/skills" ]; then
+      [ -e "$ruta" ] && echo "quítalo a mano: $ruta → skill con marca .origen-orquestador"
+      continue
+    fi
+    [ -f "$ruta/.origen-orquestador" ] || continue
+    origen=$(cat -- "$ruta/.origen-orquestador")
+    if [[ "$origen" == "$DIR_SKILL/skills/$nombre" || "$origen" == "$skill_instalada/skills/$nombre" ]]; then
+      borrar+=("$ruta")
+    fi
+  done
+
+  limpiar_config_al_desinstalar || { informar_respaldo "$respaldo"; return 1; }
+  if [ -d "$labcron" ]; then
+    echo 'Tamaño de los datos locales, incluidos los modelos:'
+    du -h -d 2 -- "$labcron" || echo 'No pude calcularlo.'
+  fi
+  local fallo=0
+  for ruta in "${borrar[@]}"; do
+    if [ -z "$ruta" ] || [ "$ruta" = / ] || [ "$ruta" = "$HOME" ]; then
+      echo "✗ Ruta insegura: $ruta"
+      fallo=1
+    elif [ -e "$ruta" ] || [ -L "$ruta" ]; then
+      if rm -r -- "$ruta" < /dev/null; then echo "✓ Borrado: $ruta"
+      else echo "✗ No pude borrar $ruta."; fallo=1; fi
+    else
+      echo "✓ Ya no existe: $ruta"
+    fi
+  done
+  informar_respaldo "$respaldo" || return 1
+  return "$fallo"
+)
+
+limpiar_config_al_desinstalar() {
+  local -a archivos=("$HOME/.config/opencode/opencode.json" "$HOME/.config/opencode/opencode.jsonc" "$HOME/.claude/CLAUDE.md")
+  local ruta
+  if command -v node >/dev/null || buscar_node; then
+    node_cualquiera - "$HOME" "${archivos[@]}" <<'JS' || return 1
+const fs = require("fs");
+const path = require("path");
+const [casa, ...archivos] = process.argv.slice(2);
+const lineaClaude = "- Para cualquier tarea o consulta que se pueda delegar, usa la skill orquestar-agentes: Claude reparte el trabajo entre los agentes del CLI y valida; no implementa lo que un agente pueda hacer.";
+const cambios = [];
+function escribir(archivo, contenido, modo) {
+  const temporal = archivo + ".desinstalando-labcron";
+  const fd = fs.openSync(temporal, "wx", modo);
+  try {
+    try { fs.writeFileSync(fd, contenido); } finally { fs.closeSync(fd); }
+    fs.renameSync(temporal, archivo);
+  } catch (error) {
+    fs.unlinkSync(temporal);
+    throw error;
+  }
+}
+try {
+  const casaReal = fs.realpathSync(casa);
+  for (const archivo of archivos) {
+    let estado;
+    try { estado = fs.lstatSync(archivo); }
+    catch (error) { if (error.code === "ENOENT") continue; throw error; }
+    const claude = archivo === archivos[2];
+    const entrada = claude ? "línea de orquestar-agentes" : "provider.labcron";
+    const manual = () => console.log(`quítalo a mano: ${archivo} → ${entrada}`);
+    const esperada = path.join(casaReal, path.relative(casa, archivo));
+    if (!estado.isFile() || path.relative(fs.realpathSync(archivo), esperada)) { manual(); continue; }
+    const original = fs.readFileSync(archivo, "utf8");
+    let nuevo;
+    if (claude) {
+      const lineas = original.match(/[^\n]*\n|[^\n]+$/g) || [];
+      nuevo = lineas.filter(linea => linea.trimEnd() !== lineaClaude).join("");
+      if (nuevo === original) {
+        if (original.includes("orquestar-agentes")) manual();
+        continue;
+      }
+    } else {
+      let config;
+      try { config = JSON.parse(original.replace(/^\uFEFF/, "")); }
+      catch {
+        if (original.includes("labcron")) manual();
+        continue;
+      }
+      if (!config?.provider || !Object.hasOwn(config.provider, "labcron")) continue;
+      delete config.provider.labcron;
+      nuevo = JSON.stringify(config, null, 2) + "\n";
+    }
+    cambios.push({ archivo, nuevo, modo: estado.mode });
+  }
+  // Deja todas las copias antes de modificar cualquier configuración.
+  for (const { archivo, modo } of cambios) {
+    const copia = archivo + ".antes-de-desinstalar";
+    const estado = fs.lstatSync(copia, { throwIfNoEntry: false });
+    if (estado && !estado.isFile()) throw new Error(`Ruta de respaldo ocupada: ${copia}`);
+    escribir(copia, fs.readFileSync(archivo), modo);
+  }
+  for (const { archivo, nuevo, modo } of cambios) {
+    escribir(archivo, nuevo, modo);
+    console.log(`✓ Configuración limpia: ${archivo}`);
+  }
+} catch (error) {
+  console.error(`✗ No pude respaldar o editar la configuración: ${error.message}`);
+  process.exitCode = 1;
+}
+JS
+  else
+    for ruta in "${archivos[@]}"; do
+      [ -f "$ruta" ] && echo "quítalo a mano: $ruta → provider.labcron o línea de orquestar-agentes"
+    done
+  fi
+
+  for ruta in "${archivos[@]:0:2}"; do
+    if grep -qsE '"(playwright|markitdown|context7|chrome-devtools|bash)"' "$ruta"; then
+      echo "quítalo a mano: $ruta → MCP playwright, markitdown, context7, chrome-devtools, y reglas permission.bash agregadas"
+    fi
+  done
+  for ruta in "$HOME/.gemini/settings.json" "$HOME/.gemini/config/mcp_config.json" "${CODEX_HOME:-$HOME/.codex}/config.toml"; do
+    if grep -qsE 'playwright|markitdown|context7|chrome-devtools' "$ruta"; then
+      echo "quítalo a mano: $ruta → MCP playwright, markitdown, context7 y chrome-devtools"
+    fi
+  done
+  ruta="$HOME/.claude.json"
+  grep -qs '"chrome-devtools"' "$ruta" && echo "quítalo a mano: $ruta → MCP chrome-devtools"
+  ruta="$HOME/.gemini/antigravity-cli/settings.json"
+  [ -f "$ruta" ] && echo "quítalo a mano: $ruta → reglas permissions.allow y permissions.deny agregadas"
+  for ruta in "$HOME/.config/opencode/skills/documentos/SKILL.md" "$HOME/.gemini/config/skills/documentos/SKILL.md"; do
+    [ -f "$ruta" ] && echo "quítalo a mano: $ruta → skill documentos, si la instaló el orquestador"
+  done
+  return 0
 }
 
 abrir() {
@@ -626,6 +859,7 @@ case "${1:-}" in
   lista) lista ;;
   instalar) if [ "${LABCRON_LLM_REPARAR:-}" = 1 ]; then reparar; else instalar; fi ;;
   reparar) reparar ;;
+  desinstalar) desinstalar ;;
   iniciar) iniciar ;;
   detener) detener ;;
   panel) vivo || iniciar || exit 1
@@ -637,5 +871,5 @@ case "${1:-}" in
   actualizar) actualizar ;;
   prueba) estado prueba ;;
   ""|estado) estado ;;
-  *) sed -n '3,13p' "$0"; exit 2 ;;
+  *) sed -n '3,14p' "$0"; exit 2 ;;
 esac

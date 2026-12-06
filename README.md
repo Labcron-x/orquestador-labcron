@@ -86,6 +86,8 @@ haz doble clic.
 
 Si falla la compilación del router, marca **Reparar** en `Labcron-Setup.exe` o corre `Instalar-Labcron.cmd -Reparar` para reinstalarlo desde cero y conservar tu cuenta, tus keys y tu base.
 
+Para quitar Labcron de Windows, marca **Desinstalar Labcron** en `Labcron-Setup.exe` o corre `Instalar-Labcron.cmd -Desinstalar` y escribe `SI`. El respaldo de tu cuenta, tus keys y tu base queda en `Labcron-respaldo-<fecha>` dentro de tu carpeta de usuario. Git, Node.js y los CLI de agentes se conservan.
+
 Muestra cada paso como "Paso N de 11" con ✓ (listo), ↓ (instalando), ↑ (hay versión nueva) o ✗ (falta, y qué hacer).
 Instala lo que falta y **actualiza lo que ya estaba**:
 
