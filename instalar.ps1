@@ -7,16 +7,17 @@
 #   -Revisar     solo muestra qué falta (✗) y qué tiene versión nueva (↑); no instala ni cambia nada.
 #   -Actualizar  solo actualiza lo que ya está instalado (es lo que abre el panel al elegir "Actualizar").
 #   -Reparar      instala lo que falta y reinstala el router desde cero conservando tu cuenta, tus keys y tu base.
+#   -Desinstalar  pide confirmación, respalda tu cuenta, tus keys y tu base, y quita Labcron.
 # Nunca pide contraseñas ni keys: las cuentas y las keys se cargan en el panel y en cada programa.
 param(
   [switch]$Revisar,
   [switch]$Actualizar,
-  [switch]$Reparar
+  [switch]$Reparar,
+  [switch]$Desinstalar
 )
 
 $ErrorActionPreference = 'Continue'
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
-$env:LABCRON_SIN_PANEL = '1'
 
 $script:Modo = 'instalar'
 if ($Reparar) { $script:Modo = 'reparar' }
@@ -46,7 +47,6 @@ $CliNpm = @(
 )
 
 $log = Join-Path $env:TEMP 'labcron-instalar.log'
-try { Start-Transcript -Path $log -Append -Force | Out-Null } catch {}
 
 # ── Salida ─────────────────────────────────────────────────────────────
 function Write-Paso {
@@ -134,6 +134,187 @@ function Invoke-Bash {
   } finally {
     Write-Progress -Activity 'Router Labcron LLM' -Completed
   }
+}
+
+function Get-RutaDesinstalar {
+  param([string]$Ruta)
+  if ([string]::IsNullOrWhiteSpace($Ruta)) { throw 'Ruta vacía.' }
+  $absoluta = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Ruta).TrimEnd('\', '/')
+  $raiz = [IO.Path]::GetPathRoot($absoluta + '\').TrimEnd('\', '/')
+  $perfil = [IO.Path]::GetFullPath($Casa).TrimEnd('\', '/')
+  if (-not $absoluta -or $absoluta -eq $raiz -or
+      ($perfil + '\').StartsWith($absoluta + '\', [StringComparison]::OrdinalIgnoreCase)) {
+    throw "Ruta insegura: $Ruta"
+  }
+  # Una unión o un enlace en una carpeta antecesora puede apuntar a datos ajenos.
+  $padre = Split-Path $absoluta -Parent
+  while ($padre -and $padre.TrimEnd('\', '/') -ne $raiz) {
+    $item = Get-Item -LiteralPath $padre -Force -ErrorAction SilentlyContinue
+    if ($item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+      throw "La ruta atraviesa un enlace: $padre"
+    }
+    $padre = Split-Path $padre -Parent
+  }
+  return $absoluta
+}
+
+function Remove-RutaDesinstalar {
+  param([string]$Ruta, [switch]$Carpeta)
+  $Ruta = Get-RutaDesinstalar $Ruta
+  try { $item = Get-Item -LiteralPath $Ruta -Force -ErrorAction Stop }
+  catch [System.Management.Automation.ItemNotFoundException] { return 'ya no existe' }
+  if ([bool]$item.PSIsContainer -ne [bool]$Carpeta) { throw "Tipo de archivo inesperado: $Ruta" }
+  if ($Carpeta -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+    [IO.Directory]::Delete($Ruta)
+  } else {
+    Remove-Item -LiteralPath $Ruta -Recurse:$Carpeta -Force -ErrorAction Stop
+  }
+  return 'borrado'
+}
+
+function Invoke-Desinstalar {
+  Write-Host 'Se respaldan la cuenta, las keys, la base del router, la configuración personal y las consultas disponibles en tu carpeta de usuario.'
+  Write-Host 'Se quitan el router, los modelos y el motor local, el Node portátil de Labcron, sus comandos, sus skills y sus accesos. Se conservan Git, Node.js y los agentes.'
+  if ((Read-Host 'Escribe SI para desinstalar') -cne 'SI') {
+    Write-Host 'Desinstalación cancelada.'
+    return 0
+  }
+
+  $respaldo = ''
+  $manual = @()
+  $config = Join-Path $Casa '.config\orquestar-agentes'
+  $labcronSh = Join-Path $Orq 'scripts\labcron-llm.sh'
+  $ok = $false
+  $usoBash = $false
+  if ((Get-GitBash) -and (Test-Path -LiteralPath $labcronSh -PathType Leaf)) {
+    # Setup trae el subcomando para poder quitar instalaciones de versiones anteriores.
+    if (-not (Select-String -LiteralPath $labcronSh -Pattern '^\s*desinstalar\)' -Quiet)) {
+      $labcronSh = if ($PSScriptRoot) { Join-Path $PSScriptRoot 'scripts\labcron-llm.sh' } else { '' }
+    }
+    if ($labcronSh -and (Test-Path -LiteralPath $labcronSh -PathType Leaf) -and
+        (Select-String -LiteralPath $labcronSh -Pattern '^\s*desinstalar\)' -Quiet)) {
+      $usoBash = $true
+      $perfilAnterior = $env:LABCRON_PERFIL_DESINSTALAR
+      try {
+        $env:LABCRON_PERFIL_DESINSTALAR = $Casa
+        $ok = Invoke-Bash $labcronSh @('desinstalar')
+      } finally { $env:LABCRON_PERFIL_DESINSTALAR = $perfilAnterior }
+      $respaldo = $script:SalidaBash | Where-Object { $_ -clike 'Respaldo: *' } | Select-Object -Last 1
+      $manual = @($script:SalidaBash | Where-Object { $_ -clike 'quítalo a mano: *' })
+      if (-not $respaldo) { $ok = $false }
+      if (-not $ok) { Add-Resultado 'Desinstalación con Git Bash' 'falta' 'revisa el resultado del subcomando' }
+    }
+  }
+  if (-not $usoBash) {
+    Write-Host 'No está disponible el subcomando en Git Bash. Se aplica la limpieza mínima en PowerShell.'
+    $pendientes = [ordered]@{
+      '.labcron' = 'motor local, modelos y consultas'
+      '.labcron-node' = 'Node portátil del router'
+      '.config\opencode\opencode.json' = 'provider.labcron, MCP y reglas permission.bash agregadas'
+      '.config\opencode\opencode.jsonc' = 'provider.labcron, MCP y reglas permission.bash agregadas'
+      '.config\opencode\skills\documentos\SKILL.md' = 'skill documentos'
+      '.gemini\settings.json' = 'MCP agregados por el orquestador'
+      '.gemini\config\mcp_config.json' = 'MCP agregados por el orquestador'
+      '.gemini\antigravity-cli\settings.json' = 'reglas permissions.allow y permissions.deny agregadas'
+      '.gemini\config\skills\documentos\SKILL.md' = 'skill documentos'
+      '.claude.json' = 'MCP chrome-devtools'
+      '.claude\CLAUDE.md' = 'línea de orquestar-agentes'
+      '.claude\skills\crear-noticias' = 'skill con marca .origen-orquestador'
+      '.claude\skills\disenar-posts' = 'skill con marca .origen-orquestador'
+      '.claude\skills\disenar-videos' = 'skill con marca .origen-orquestador'
+    }
+    foreach ($relativa in $pendientes.Keys) {
+      $ruta = Join-Path $Casa $relativa
+      if (Test-Path -LiteralPath $ruta) { $manual += "quítalo a mano: $ruta → $($pendientes[$relativa])" }
+    }
+    $toml = Join-Path $CodexBase 'config.toml'
+    if (Test-Path -LiteralPath $toml) { $manual += "quítalo a mano: $toml → MCP agregados por el orquestador" }
+    $manual += 'quítalo a mano: prefijo global de npm → claude-labcron y claude-labcron.cmd, si apuntan a la skill'
+    try {
+      $rutaRouter = Get-RutaDesinstalar $Router
+      foreach ($protegida in @((Join-Path $Casa 'proyectos'), (Join-Path $Casa '.claude'),
+                              (Join-Path $Casa '.config'), (Join-Path $Casa '.gemini'),
+                              (Join-Path $Casa '.codex'), (Join-Path $Casa '.labcron'),
+                              (Join-Path $Casa '.labcron-node'), $CodexBase)) {
+        $limite = [IO.Path]::GetFullPath($protegida).TrimEnd('\', '/') + '\'
+        if (($rutaRouter + '\').StartsWith($limite, [StringComparison]::OrdinalIgnoreCase) -or
+            $limite.StartsWith($rutaRouter + '\', [StringComparison]::OrdinalIgnoreCase)) {
+          throw "Ruta del router insegura: $rutaRouter"
+        }
+      }
+      $item = Get-Item -LiteralPath $rutaRouter -Force -ErrorAction SilentlyContinue
+      if ($item -and (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+          -not (Test-Path -LiteralPath (Join-Path $rutaRouter '.git')) -or
+          -not (Test-Path -LiteralPath (Join-Path $rutaRouter 'package.json') -PathType Leaf))) {
+        throw "No pude identificar el router en $rutaRouter. Comprueba que sea su carpeta y que tenga .git y package.json."
+      }
+      foreach ($conexion in @(Get-NetTCPConnection -LocalPort 3001 -State Listen -ErrorAction SilentlyContinue)) {
+        $proceso = Get-Process -Id $conexion.OwningProcess -ErrorAction SilentlyContinue
+        if ($proceso -and $proceso.ProcessName -eq 'node') {
+          Stop-Process -InputObject $proceso -Force -ErrorAction Stop
+          if (-not $proceso.WaitForExit(5000)) { throw 'No pude detener Node en el puerto 3001.' }
+        }
+      }
+      $carpetaRespaldo = Join-Path $Casa ('Labcron-respaldo-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+      New-Item -ItemType Directory -Path $carpetaRespaldo -ErrorAction Stop | Out-Null
+      New-Item -ItemType Directory -Path (Join-Path $carpetaRespaldo 'router') -ErrorAction Stop | Out-Null
+      $copias = [ordered]@{
+        'router\.env' = Join-Path $rutaRouter '.env'
+        'router\data' = Join-Path $rutaRouter 'server\data'
+        'config' = Join-Path $config 'config'
+        'consultas' = Join-Path $Casa '.labcron\consultas'
+      }
+      if ($env:ORQ_CONFIG -and $env:ORQ_CONFIG -ne $copias['config']) {
+        $copias['config-predeterminada'] = $copias['config']
+        $copias['config'] = $env:ORQ_CONFIG
+      }
+      foreach ($destino in $copias.Keys) {
+        if (Test-Path -LiteralPath $copias[$destino] -ErrorAction Stop) {
+          Copy-Item -LiteralPath $copias[$destino] -Destination (Join-Path $carpetaRespaldo $destino) -Recurse -Force -ErrorAction Stop
+        }
+      }
+      $respaldo = "Respaldo: $carpetaRespaldo"
+      Write-Host 'Para restaurar, vuelve a instalar y deja el router apagado. Copia router/.env y router/data a ~/labcron-llmapi/.env y ~/labcron-llmapi/server/data, respectivamente, y arranca el router.'
+      Write-Host 'Guarda .env y data juntos: .env contiene la clave que descifra las keys de la base.'
+      Add-Resultado 'Router Labcron LLM' 'hecho' (Remove-RutaDesinstalar $rutaRouter -Carpeta)
+      $ok = $true
+    } catch {
+      Add-Resultado 'Router Labcron LLM o respaldo' 'falta' $_.Exception.Message
+    }
+  }
+
+  if ($ok) {
+    $carpetas = [ordered]@{ 'Skill orquestar-agentes' = $Orq; 'Skill orq-code' = $OrqCodex; 'Configuración personal' = $config }
+    $archivos = [ordered]@{ 'Registro del instalador' = $log }
+    foreach ($ubicacion in @('Desktop', 'Programs')) {
+      $destino = [Environment]::GetFolderPath($ubicacion)
+      if ($destino) { $archivos["Labcron.lnk ($ubicacion)"] = Join-Path $destino 'Labcron.lnk' }
+    }
+    foreach ($nombre in @($carpetas.Keys) + @($archivos.Keys)) {
+      try {
+        if ($carpetas.Contains($nombre)) { $estado = Remove-RutaDesinstalar $carpetas[$nombre] -Carpeta }
+        else { $estado = Remove-RutaDesinstalar $archivos[$nombre] }
+        Add-Resultado $nombre 'hecho' $estado
+      } catch { Add-Resultado $nombre 'falta' $_.Exception.Message }
+    }
+  } else {
+    Add-Resultado 'Limpieza de accesos, skills y configuración personal' 'falta' 'requiere completar el respaldo y la limpieza del router'
+  }
+
+  Write-Host ''
+  Write-Host 'Resumen de desinstalación' -ForegroundColor Cyan
+  foreach ($linea in $script:SalidaBash) {
+    if ($linea -match '^[✓✗] ') { Write-Host "  $linea" }
+  }
+  foreach ($resultado in $script:Resultados) {
+    $simbolo = if ($resultado.Estado -eq 'falta') { '✗' } else { '✓' }
+    Write-Host ('  {0} {1}: {2}' -f $simbolo, $resultado.Nombre, $resultado.Nota)
+  }
+  if ($respaldo) { Write-Host $respaldo }
+  else { Write-Host '✗ Sin respaldo completo.' }
+  foreach ($linea in $manual) { Write-Host $linea }
+  if (-not $ok -or ($script:Resultados | Where-Object { $_.Estado -eq 'falta' })) { return 1 }
+  return 0
 }
 
 function Get-MotivoBash {
@@ -280,6 +461,13 @@ function Sync-Winget {
 }
 
 # ── Pasos ──────────────────────────────────────────────────────────────
+if ($Desinstalar) {
+  $script:SalidaBash = @()
+  exit (Invoke-Desinstalar)
+}
+$env:LABCRON_SIN_PANEL = '1'
+try { Start-Transcript -Path $log -Append -Force | Out-Null } catch {}
+
 if ($script:Modo -ne 'actualizar') {
   Write-Paso 'winget (Instalador de aplicación)'
   if (Test-Comando 'winget') {

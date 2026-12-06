@@ -104,6 +104,8 @@ En el panel, sección **Orquestador** (http://localhost:3001/orquestador):
 Config opcional en `~/.config/orquestar-agentes/config`: `LABCRON_URL` (por defecto `http://localhost:3001`),
 `LABCRON_LLM_DIR` (por defecto `~/labcron-llmapi`), `LABCRON_LLM_REPO`, `LABCRON_MODELO` y `LABCRON_ESCALA`.
 
+`labcron-llm.sh desinstalar` apaga el router, guarda la cuenta, las keys, la base, la configuración personal y las consultas en `~/Labcron-respaldo-<fecha>/`, y quita el router y sus archivos locales. Para restaurar, reinstala y detén el router antes de copiar `router/.env` y `router/data` del respaldo a `~/labcron-llmapi/.env` y `~/labcron-llmapi/server/data`. Después arráncalo. Conserva juntos `.env` y la base porque `.env` contiene la clave que descifra las keys.
+
 ## Problemas
 
 - **Pantalla en blanco en el panel**: pulsa **Ctrl + Shift + R** (o el botón *Recargar* del aviso que aparece a los

@@ -33,15 +33,20 @@ DisableFinishedPage=yes
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 
 [Messages]
-es.WelcomeLabel2=Este asistente instala o actualiza Git, Node, Claude Code, Codex, las skills del orquestador y el router Labcron LLM.%n%nSi necesitas reinstalar el router desde cero conservando tus datos, marca Reparar.%n%nAl pulsar Siguiente se abre una ventana con el avance. Puedes volver a correrlo las veces que haga falta.
+es.WelcomeLabel2=Este asistente instala o actualiza Git, Node, Claude Code, Codex, las skills del orquestador y el router Labcron LLM.%n%nElige Reparar para reinstalar el router conservando tus datos o Desinstalar Labcron para quitarlos de la instalación y guardarlos en un respaldo.%n%nAl pulsar Siguiente se abre una ventana con el avance. Puedes volver a correrlo las veces que haga falta.
 
 [Tasks]
-Name: "reparar"; Description: "Reparar la instalación: reinstala el router desde cero (conserva tu cuenta, tus keys y tu base)"; Flags: unchecked
+Name: "normal"; Description: "Instalar o actualizar"; Flags: exclusive
+Name: "reparar"; Description: "Reparar la instalación: reinstala el router desde cero (conserva tu cuenta, tus keys y tu base)"; Flags: exclusive unchecked
+Name: "desinstalar"; Description: "Desinstalar Labcron: respalda tu cuenta, tus keys y tu base en tu carpeta de usuario y quita el router, las skills y el ícono (no quita Git, Node ni los agentes)"; Flags: exclusive unchecked
 
 [Files]
 Source: "..\instalar.ps1"; DestDir: "{tmp}"; Flags: ignoreversion deleteafterinstall
 Source: "..\Instalar-Labcron.cmd"; DestDir: "{tmp}"; Flags: ignoreversion deleteafterinstall
+Source: "..\scripts\labcron-llm.sh"; DestDir: "{tmp}\scripts"; Tasks: desinstalar; Flags: ignoreversion deleteafterinstall
+Source: "..\scripts\comun.sh"; DestDir: "{tmp}\scripts"; Tasks: desinstalar; Flags: ignoreversion deleteafterinstall
 
 [Run]
 Filename: "{tmp}\Instalar-Labcron.cmd"; Parameters: "-Reparar"; Tasks: reparar; Flags: waituntilterminated; StatusMsg: "Reparando Labcron… sigue el avance en la ventana de consola"
-Filename: "{tmp}\Instalar-Labcron.cmd"; Tasks: not reparar; Flags: waituntilterminated; StatusMsg: "Instalando Labcron… sigue el avance en la ventana de consola"
+Filename: "{tmp}\Instalar-Labcron.cmd"; Tasks: normal; Flags: waituntilterminated; StatusMsg: "Instalando Labcron… sigue el avance en la ventana de consola"
+Filename: "{tmp}\Instalar-Labcron.cmd"; Parameters: "-Desinstalar"; Tasks: desinstalar; Flags: waituntilterminated; StatusMsg: "Desinstalando Labcron… confirma en la ventana de consola"
