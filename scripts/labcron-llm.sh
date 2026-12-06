@@ -366,6 +366,14 @@ vigilar_npm() {
   done
 }
 
+# npm necesita encontrar el destino del comando antes de compilar la CLI.
+asegurar_bin_cli() {
+  local archivo="$DIR/cli/dist/index.js"
+  [[ -f "$DIR/cli/package.json" && ! -e "$archivo" && ! -L "$archivo" ]] || return 0
+  ( set -C; mkdir -p -- "${archivo%/*}" && printf '%s\n' '#!/usr/bin/env node' > "$archivo" ) >> "$log" 2>&1 \
+    || printf 'Aviso: no pude crear el provisional %s.\n' "$archivo" >> "$log"
+}
+
 compilar() (
   cd "$DIR" || return 1
   local log="$DIR/instalacion.log" marca='' codigo=0 sin_avance=0
@@ -390,14 +398,17 @@ compilar() (
   ' 2>> "$log") || esperados=0
 
   avance_compilacion 0 "${etapa[fase]} (0 de $esperados)"
+  asegurar_bin_cli
   if ! vigilar_npm "${ci[@]}"; then
     fase=1
     avance_compilacion 0 "${etapa[fase]} (0 de $esperados)"
     sleep 5
+    asegurar_bin_cli
     vigilar_npm "${ci[@]}" || codigo=$?
   fi
   if (( codigo == 0 )); then
     fase_compilada 'Dependencias instaladas'
+    # El provisional es anterior a esta marca y no cuenta como compilado.
     if marca=$(mktemp .labcron-build.XXXXXX); then
       fase=2
       avance_compilacion "${base[fase]}" "${etapa[fase]}"
