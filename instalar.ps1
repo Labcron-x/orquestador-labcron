@@ -6,10 +6,12 @@
 # Sin opciones: instala los programas que faltan. Se puede correr las veces que haga falta.
 #   -Revisar     solo muestra qué falta (✗) y qué tiene versión nueva (↑); no instala ni cambia nada.
 #   -Actualizar  solo actualiza lo que ya está instalado (es lo que abre el panel al elegir "Actualizar").
+#   -Reparar      instala lo que falta y reinstala el router desde cero conservando tu cuenta, tus keys y tu base.
 # Nunca pide contraseñas ni keys: las cuentas y las keys se cargan en el panel y en cada programa.
 param(
   [switch]$Revisar,
-  [switch]$Actualizar
+  [switch]$Actualizar,
+  [switch]$Reparar
 )
 
 $ErrorActionPreference = 'Continue'
@@ -17,8 +19,10 @@ try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 $env:LABCRON_SIN_PANEL = '1'
 
 $script:Modo = 'instalar'
+if ($Reparar) { $script:Modo = 'reparar' }
 if ($Actualizar) { $script:Modo = 'actualizar' }
 if ($Revisar) { $script:Modo = 'revisar' }
+$script:Instala = $script:Modo -in @('instalar', 'reparar')
 $script:Resultados = New-Object System.Collections.ArrayList
 $script:Paso = 0
 $script:Total = 11
@@ -177,7 +181,7 @@ function Get-Atraso {
 function Sync-Repo {
   param([string]$Nombre, [string]$Ruta, [string]$Url)
   $existe = Test-Path -LiteralPath $Ruta
-  if (-not $existe -and $script:Modo -ne 'instalar') {
+  if (-not $existe -and -not $script:Instala) {
     if ($script:Modo -eq 'revisar') { Add-Resultado $Nombre 'falta' 'lo instala este instalador' } else { Add-Resultado $Nombre 'no' 'no instalada' }
     return $false
   }
@@ -229,6 +233,7 @@ function Sync-Repo {
     $reintento = if ($PSCommandPath) { '& "' + $PSCommandPath + '"' }
       else { "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Labcron-x/orquestador-labcron/main/instalar.ps1)))" }
     if ($script:Modo -eq 'actualizar') { $reintento += ' -Actualizar' }
+    if ($script:Modo -eq 'reparar') { $reintento += ' -Reparar' }
     $dirRespaldos = Join-Path $Casa '.labcron-respaldos'
     $respaldo = Join-Path $dirRespaldos ('{0}-{1}' -f (Split-Path $Ruta -Leaf), (Get-Date -Format 'yyyyMMdd-HHmmss'))
     try {
@@ -281,7 +286,7 @@ if ($script:Modo -ne 'actualizar') {
     Add-Resultado 'winget' 'ok'
   } else {
     Add-Resultado 'winget' 'falta' 'instala "Instalador de aplicación" desde Microsoft Store y vuelve a correr este instalador'
-    if ($script:Modo -eq 'instalar') { try { Start-Process 'ms-windows-store://pdp/?ProductId=9NBLGGH4NNS1' } catch {} }
+    if ($script:Instala) { try { Start-Process 'ms-windows-store://pdp/?ProductId=9NBLGGH4NNS1' } catch {} }
   }
 }
 
@@ -315,7 +320,7 @@ if (-not (Test-Comando 'claude')) {
     if ((-not (Test-Comando 'claude')) -and (Test-Path (Join-Path $local 'claude.exe'))) { $env:Path = $local + ';' + $env:Path }
     if (Test-Comando 'claude') { Add-Resultado 'Claude Code' 'hecho' 'instalado' } else { Add-Resultado 'Claude Code' 'falta' 'no se pudo instalar; reintenta: irm https://claude.ai/install.ps1 | iex' }
   }
-} elseif ($script:Modo -eq 'instalar') {
+} elseif ($script:Instala) {
   Add-Resultado 'Claude Code' 'ok' 'ya instalado'
 } elseif ($script:Modo -eq 'revisar') {
   Add-Resultado 'Claude Code' 'ok' 'se actualiza con: claude update'
@@ -327,7 +332,7 @@ if (-not (Test-Comando 'claude')) {
 
 Write-Paso 'Codex, OpenCode y Gemini CLI (npm)'
 $viejos = $null
-if ($script:Modo -ne 'instalar') { $viejos = Get-NpmViejos }
+if (-not $script:Instala) { $viejos = Get-NpmViejos }
 foreach ($cli in $CliNpm) {
   $nombre = $cli.Nombre
   if (-not (Test-Comando $cli.Comando)) {
@@ -342,7 +347,7 @@ foreach ($cli in $CliNpm) {
     if (Test-Comando $cli.Comando) { Add-Resultado $nombre 'hecho' 'instalado' } else { Add-Resultado $nombre 'falta' ('no se pudo instalar; reintenta: npm i -g ' + $cli.Paquete) }
     continue
   }
-  if ($script:Modo -eq 'instalar') { Add-Resultado $nombre 'ok' 'ya instalado'; continue }
+  if ($script:Instala) { Add-Resultado $nombre 'ok' 'ya instalado'; continue }
   $info = $null
   if ($viejos) { $info = $viejos.PSObject.Properties[$cli.Paquete] }
   if (-not $info) { Add-Resultado $nombre 'ok' 'al día'; continue }
@@ -358,9 +363,15 @@ Write-Paso 'Orquestador (skill de Claude)'
 $hayOrq = Sync-Repo 'Skill orquestador' $Orq $RepoOrq
 $falloConfigOrq = $false
 if ($hayOrq -and ($script:Modo -ne 'revisar')) {
-  if ($script:Modo -eq 'instalar') {
+  if ($script:Instala) {
     Write-Progreso 'bash instalar.sh: agentes, MCP y router Labcron LLM (unos minutos)...'
-    $ok = Invoke-Bash (Join-Path $Orq 'instalar.sh') @('--agentes', 'opencode gemini-cli codex')
+    $repararAnterior = $env:LABCRON_LLM_REPARAR
+    try {
+      if ($script:Modo -eq 'reparar') { $env:LABCRON_LLM_REPARAR = '1' }
+      $ok = Invoke-Bash (Join-Path $Orq 'instalar.sh') @('--agentes', 'opencode gemini-cli codex')
+    } finally {
+      $env:LABCRON_LLM_REPARAR = $repararAnterior
+    }
     if ($ok) { Add-Resultado 'Configuración del orquestador' 'hecho' }
     else {
       $falloConfigOrq = $true
@@ -377,7 +388,7 @@ if ($hayOrq -and ($script:Modo -ne 'revisar')) {
 
 Write-Paso 'orq-code (skill orquestar-codex)'
 $hayOrqCodex = Sync-Repo 'Skill orq-code' $OrqCodex $RepoOrqCodex
-if ($hayOrqCodex -and ($script:Modo -eq 'instalar')) {
+if ($hayOrqCodex -and $script:Instala) {
   $ok = Invoke-Bash (Join-Path $OrqCodex 'instalar.sh')
   if ($ok) { Add-Resultado 'Configuración de orq-code' 'hecho' }
   else {
@@ -392,11 +403,24 @@ Write-Paso 'Router Labcron LLM'
 $labcronSh = Join-Path $Orq 'scripts\labcron-llm.sh'
 if (-not (Test-Path (Join-Path $Router '.git'))) {
   if ($script:Modo -eq 'actualizar') { Add-Resultado 'Router Labcron LLM' 'no' 'no instalado' }
-  elseif ($script:Modo -eq 'instalar' -and $falloConfigOrq) { Add-Resultado 'Router Labcron LLM' 'falta' 'no se instaló porque falló la configuración del orquestador (ver arriba)' }
+  elseif ($script:Instala -and $falloConfigOrq) { Add-Resultado 'Router Labcron LLM' 'falta' 'no se instaló porque falló la configuración del orquestador (ver arriba)' }
   else { Add-Resultado 'Router Labcron LLM' 'falta' 'lo instala el orquestador (paso 6)' }
 } else {
   $atraso = Get-Atraso $Router
-  if ($atraso -le 0) { Add-Resultado 'Router Labcron LLM' 'ok' 'al día' }
+  if ($atraso -le 0) {
+    $compilado = $true
+    if ($script:Instala) {
+      $marca = Join-Path $Router 'node_modules\.labcron-compilado'
+      $headRouter = & git -C $Router rev-parse HEAD 2>$null
+      $compilado = ($LASTEXITCODE -eq 0 -and
+        (Test-Path -LiteralPath $marca -PathType Leaf) -and
+        $headRouter -ceq ([string](Get-Content -LiteralPath $marca -Raw -ErrorAction SilentlyContinue)).TrimEnd([char[]]"`r`n") -and
+        (Test-Path -LiteralPath (Join-Path $Router 'server\dist\index.js') -PathType Leaf) -and
+        (Test-Path -LiteralPath (Join-Path $Router 'client\dist\index.html') -PathType Leaf))
+    }
+    if ($compilado) { Add-Resultado 'Router Labcron LLM' 'ok' 'al día' }
+    else { Add-Resultado 'Router Labcron LLM' 'falta' 'no quedó compilado · usa Reparar' }
+  }
   elseif ($script:Modo -eq 'revisar') { Add-Resultado 'Router Labcron LLM' 'nuevo' ('{0} cambios nuevos' -f $atraso) }
   elseif (-not $hayOrq) { Add-Resultado 'Router Labcron LLM' 'falta' 'primero repara la skill del orquestador (ver arriba)' }
   else {
@@ -478,7 +502,7 @@ Write-Host ''
 if ($script:Modo -eq 'revisar') {
   Write-Host 'Solo revisión: no se instaló ni se cambió nada.' -ForegroundColor Cyan
   if ($fallas -gt 0 -or $nuevos -gt 0) { Write-Host 'Para instalar lo que falta y actualizar todo, corre el instalador sin -Revisar.' }
-} elseif ($script:Modo -eq 'instalar') {
+} elseif ($script:Instala) {
   if ($labcronKeyLista) { Write-Host 'Labcron LLM ya tiene tu clave.' }
   Write-Host 'Se abre el panel Labcron: ahí ves lo que falta y lo completas con un clic (cuenta local, keys de proveedores, clave, sesión de Claude y de Codex).'
   Write-Host 'Después, el ícono Labcron del Escritorio vuelve a abrir el panel.'
@@ -495,6 +519,9 @@ if ($script:Modo -eq 'revisar') {
   Write-Host 'Actualización terminada. El panel se recarga solo cuando el router vuelve.' -ForegroundColor Cyan
 }
 if ($fallas -gt 0) { Write-Host ('Pendientes (✗): {0}. Corrige lo indicado y vuelve a correr el instalador.' -f $fallas) -ForegroundColor Red }
+if ($script:Resultados | Where-Object { $_.Estado -eq 'falta' -and $_.Nombre -in @('Router Labcron LLM', 'Configuración del orquestador') }) {
+  Write-Host 'Para reinstalar el router desde cero (conserva tu cuenta y tus keys): abre Labcron-Setup.exe y marca «Reparar», o corre Instalar-Labcron.cmd -Reparar'
+}
 Write-Host ('Registro: ' + $log) -ForegroundColor DarkGray
 
 try { Stop-Transcript | Out-Null } catch {}

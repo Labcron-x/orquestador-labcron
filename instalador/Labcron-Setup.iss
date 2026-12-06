@@ -33,11 +33,15 @@ DisableFinishedPage=yes
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 
 [Messages]
-es.WelcomeLabel2=Este asistente instala o actualiza Git, Node, Claude Code, Codex, las skills del orquestador y el router Labcron LLM.%n%nAl pulsar Siguiente se abre una ventana con el avance. Puedes volver a correrlo las veces que haga falta.
+es.WelcomeLabel2=Este asistente instala o actualiza Git, Node, Claude Code, Codex, las skills del orquestador y el router Labcron LLM.%n%nSi necesitas reinstalar el router desde cero conservando tus datos, marca Reparar.%n%nAl pulsar Siguiente se abre una ventana con el avance. Puedes volver a correrlo las veces que haga falta.
+
+[Tasks]
+Name: "reparar"; Description: "Reparar la instalación: reinstala el router desde cero (conserva tu cuenta, tus keys y tu base)"; Flags: unchecked
 
 [Files]
 Source: "..\instalar.ps1"; DestDir: "{tmp}"; Flags: ignoreversion deleteafterinstall
 Source: "..\Instalar-Labcron.cmd"; DestDir: "{tmp}"; Flags: ignoreversion deleteafterinstall
 
 [Run]
-Filename: "{tmp}\Instalar-Labcron.cmd"; Flags: waituntilterminated; StatusMsg: "Instalando Labcron… sigue el avance en la ventana de consola"
+Filename: "{tmp}\Instalar-Labcron.cmd"; Parameters: "-Reparar"; Tasks: reparar; Flags: waituntilterminated; StatusMsg: "Reparando Labcron… sigue el avance en la ventana de consola"
+Filename: "{tmp}\Instalar-Labcron.cmd"; Tasks: not reparar; Flags: waituntilterminated; StatusMsg: "Instalando Labcron… sigue el avance en la ventana de consola"

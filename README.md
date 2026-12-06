@@ -84,6 +84,8 @@ irm https://raw.githubusercontent.com/Labcron-x/orquestador-labcron/main/instala
 O baja [`Instalar-Labcron.cmd`](Instalar-Labcron.cmd) junto con [`instalar.ps1`](instalar.ps1) en la misma carpeta y
 haz doble clic.
 
+Si falla la compilación del router, marca **Reparar** en `Labcron-Setup.exe` o corre `Instalar-Labcron.cmd -Reparar` para reinstalarlo desde cero y conservar tu cuenta, tus keys y tu base.
+
 Muestra cada paso como "Paso N de 11" con ✓ (listo), ↓ (instalando), ↑ (hay versión nueva) o ✗ (falta, y qué hacer).
 Instala lo que falta y **actualiza lo que ya estaba**:
 

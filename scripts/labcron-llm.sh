@@ -2,6 +2,7 @@
 # Labcron LLM (labcron-llmapi) para el orquestador: instalar, arrancar, configurar y probar.
 # Uso: labcron-llm.sh               estado (router, clave, OpenCode, modelos listos) y qué falta
 #      labcron-llm.sh instalar      clona el router, Node 22 si hace falta, compila, instala OpenCode, configura y arranca
+#      labcron-llm.sh reparar       reinstala el router desde cero y conserva la cuenta, las keys y la base
 #      labcron-llm.sh iniciar       arranca el router en segundo plano (si está apagado) y espera a que responda
 #      labcron-llm.sh detener       detiene el router
 #      labcron-llm.sh panel         abre el panel en el navegador (cuenta local, keys de proveedores, clave unificada)
@@ -132,7 +133,7 @@ iniciar() {
     # Win32_Process.Create (WMI) crea un proceso sin heredar los handles de esta terminal: sigue vivo al cerrarla y
     # no deja colgado a quien llamó (Start-Process heredaba la tubería y el llamador esperaba para siempre).
     local exe="$NODE_BIN/node.exe"
-    local cmdline="cmd.exe /c \"\"$(cygpath -w "$exe")\" dist\\index.js > \"$(cygpath -w "$LOG")\" 2> \"$(cygpath -w "$LOG.err")\"\""
+    local cmdline="cmd.exe /c \"\"$(cygpath -w "$exe")\" \"$(cygpath -aw "$DIR/server/dist/index.js")\" > \"$(cygpath -w "$LOG")\" 2> \"$(cygpath -w "$LOG.err")\"\""
     LABCRON_CMD=$cmdline LABCRON_CWD=$(cygpath -w "$DIR/server") powershell.exe -NoProfile -Command '
       $si = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = [uint16]0 }
       $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
@@ -160,12 +161,88 @@ detener() {
     return 1
   fi
   if [ -n "$WIN" ]; then
-    powershell.exe -NoProfile -Command "Stop-Process -Id $pid -Force -ErrorAction Stop" 2>/dev/null
+    taskkill //F //T //PID "$pid" >/dev/null 2>&1
   else
     kill "$pid"
   fi
   sleep 1; vivo local && { echo "Sigue respondiendo en $URL"; return 1; } || echo "Labcron LLM detenido."
 }
+apagar_para_reparar() {
+  local dir=$DIR pid ocupado ruta_win
+  if [ -n "$WIN" ]; then
+    ruta_win=$(cygpath -aw "$DIR") || return 1
+    [[ "$ruta_win" != *:\\ ]] || return 1
+  else
+    if [ -d "$DIR" ]; then
+      dir=$(cd -- "$DIR" && pwd -P) || return 1
+    elif [[ "$dir" != /* ]]; then
+      dir="$PWD/$dir"
+    fi
+    [ "$dir" != / ] || return 1
+  fi
+
+  pid=$(pids_puerto)
+  if [[ "$pid" =~ ^[1-9][0-9]*$ ]]; then
+    ocupado=$(ocupante)
+    if { vivo local || [[ "$ocupado" == "node (PID $pid)" || "$ocupado" == */"node (PID $pid)" ]]; } &&
+       [ "$pid" = "$(pids_puerto)" ]; then
+      if [ -n "$WIN" ]; then
+        taskkill //F //T //PID "$pid" >/dev/null 2>&1 || [ "$pid" != "$(pids_puerto)" ] || return 1
+      else
+        kill "$pid" 2>/dev/null || [ "$pid" != "$(pids_puerto)" ] || return 1
+      fi
+    fi
+  fi
+
+  if [ -n "$WIN" ]; then
+    LABCRON_RUTA_ROUTER="${ruta_win%\\}\\" powershell.exe -NoProfile -Command '
+      $ErrorActionPreference = "Stop"
+      $rutas = @($env:LABCRON_RUTA_ROUTER, ((Join-Path $env:USERPROFILE ".labcron") + "\"))
+      $procesos = Get-CimInstance Win32_Process -Filter "Name = '\''node.exe'\'' OR Name = '\''llama-server.exe'\''"
+      $comparacion = [StringComparison]::OrdinalIgnoreCase
+      foreach ($proceso in $procesos) {
+        foreach ($ruta in $rutas) {
+          if (([string]$proceso.CommandLine).Replace("/", "\").IndexOf($ruta, $comparacion) -ge 0 -or
+              ([string]$proceso.ExecutablePath).Replace("/", "\").IndexOf($ruta, $comparacion) -ge 0) {
+            $id = $proceso.ProcessId
+            taskkill.exe /F /T /PID $id | Out-Null
+            if ($LASTEXITCODE -ne 0 -and (Get-Process -Id $id -ErrorAction SilentlyContinue)) { exit 1 }
+            break
+          }
+        }
+      }
+      exit 0' < /dev/null
+  else
+    local rutas portatil exe='(node|llama-server)' codigo=0
+    # Las rutas son literales. Ancla el ejecutable para no tomar editores o shells con esas rutas como argumentos.
+    rutas=$(printf '%s\n' "${dir%/}/" "$HOME/.labcron/" | sed -E 's/[][\.^$*+?(){}|\\]/\\&/g' | paste -sd '|' -)
+    portatil=$(printf '%s\n' "$NODE_DIR/" | sed -E 's/[][\.^$*+?(){}|\\]/\\&/g')
+    pkill -f -- "^(($rutas)([^[:space:]]*/)?$exe([[:space:]]|$)|(($rutas|$portatil)?([^[:space:]]*/)?$exe)[[:space:]].*($rutas))" || codigo=$?
+    [ "$codigo" -le 1 ]
+  fi
+}
+
+limpiar_para_reparar() {
+  [ -e "$DIR/.git" ] && [ -f "$DIR/package.json" ] || return 0
+  local carpeta ruta
+  for carpeta in node_modules server/node_modules client/node_modules cli/node_modules server/dist client/dist cli/dist; do
+    ruta="$DIR/$carpeta"
+    if { [[ "$carpeta" == */* ]] && [ -L "$DIR/${carpeta%%/*}" ]; } ||
+       { { [ -e "$ruta" ] || [ -L "$ruta" ]; } &&
+         { ! rm -r -- "$ruta" < /dev/null || [ -e "$ruta" ] || [ -L "$ruta" ]; }; }; then
+      echo "No pude borrar $ruta."
+      echo "Cierra los programas que usen esa carpeta (editor, terminal) o reinicia la PC y vuelve a reparar."
+      return 1
+    fi
+  done
+}
+
+reparar() {
+  apagar_para_reparar || { echo "No pude detener los procesos de Labcron en $DIR."; return 1; }
+  limpiar_para_reparar || return 1
+  instalar reparar
+}
+
 abrir() {
   if [ -n "$WIN" ]; then cmd.exe //c start "" "$1"; elif command -v open >/dev/null; then open "$1"; else xdg-open "$1" >/dev/null 2>&1 & fi
 }
@@ -391,7 +468,7 @@ instalar() {
     fijar_puerto || return 1
   fi
   local commit
-  if [ "${LABCRON_LLM_DESARROLLO:-}" != 1 ] &&
+  if [ "${1:-}" != reparar ] && [ "${LABCRON_LLM_DESARROLLO:-}" != 1 ] &&
      [ -f "$DIR/node_modules/.labcron-compilado" ] &&
      commit=$(git -C "$DIR" rev-parse HEAD) &&
      [ "$(cat "$DIR/node_modules/.labcron-compilado")" = "$commit" ] &&
@@ -400,6 +477,9 @@ instalar() {
   else
     if vivo local; then
       detener >/dev/null || { echo "No pude detener Labcron en $URL"; return 1; }
+    fi
+    if [ "${1:-}" = reparar ]; then
+      ( cd "$DIR" && con_node npm cache verify ) || echo "AVISO: falló npm cache verify; sigo con la compilación."
     fi
     echo "Instalando dependencias y compilando (unos minutos)..."
     compilar \
@@ -533,7 +613,8 @@ estado() {
 
 case "${1:-}" in
   lista) lista ;;
-  instalar) instalar ;;
+  instalar) if [ "${LABCRON_LLM_REPARAR:-}" = 1 ]; then reparar; else instalar; fi ;;
+  reparar) reparar ;;
   iniciar) iniciar ;;
   detener) detener ;;
   panel) vivo || iniciar || exit 1
@@ -545,5 +626,5 @@ case "${1:-}" in
   actualizar) actualizar ;;
   prueba) estado prueba ;;
   ""|estado) estado ;;
-  *) sed -n '3,12p' "$0"; exit 2 ;;
+  *) sed -n '3,13p' "$0"; exit 2 ;;
 esac
