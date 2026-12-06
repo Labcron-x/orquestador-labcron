@@ -14,6 +14,7 @@ param(
 
 $ErrorActionPreference = 'Continue'
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
+$env:LABCRON_SIN_PANEL = '1'
 
 $script:Modo = 'instalar'
 if ($Actualizar) { $script:Modo = 'actualizar' }
@@ -51,11 +52,11 @@ function Write-Paso {
   Write-Host ('Paso {0} de {1}: {2}' -f $script:Paso, $script:Total, $Titulo) -ForegroundColor Cyan
 }
 
-# Estados: ok (✓), hecho (✓ tras instalar o actualizar), nuevo (↑ hay versión nueva), falta (✗), no (— no instalado).
+# Estados: ok (✓), hecho (✓ tras instalar o actualizar), nuevo (↑), falta (✗), no (—), panel (→).
 function Add-Resultado {
   param([string]$Nombre, [string]$Estado, [string]$Nota = '')
-  $simbolo = @{ ok = '✓'; hecho = '✓'; nuevo = '↑'; falta = '✗'; no = '—' }[$Estado]
-  $color = @{ ok = 'Green'; hecho = 'Green'; nuevo = 'Yellow'; falta = 'Red'; no = 'DarkGray' }[$Estado]
+  $simbolo = @{ ok = '✓'; hecho = '✓'; nuevo = '↑'; falta = '✗'; no = '—'; panel = '→' }[$Estado]
+  $color = @{ ok = 'Green'; hecho = 'Green'; nuevo = 'Yellow'; falta = 'Red'; no = 'DarkGray'; panel = 'Cyan' }[$Estado]
   $texto = $Nombre
   if ($Nota) { $texto = $Nombre + ': ' + $Nota }
   Write-Host ('  {0} {1}' -f $simbolo, $texto) -ForegroundColor $color
@@ -113,14 +114,22 @@ function Get-GitBash {
 function Invoke-Bash {
   param([string]$Script, [string[]]$Argumentos = @())
   $script:SalidaBash = @()
-  $bash = Get-GitBash
-  if (-not $bash) { return $false }
-  $script:SalidaBash = @(& $bash ($Script.Replace('\', '/')) @Argumentos 2>&1 | ForEach-Object {
-    $linea = [string]$_
-    Write-Host $linea
-    $linea -replace '\x1b\[[0-9;]*m', ''
-  })
-  return ($LASTEXITCODE -eq 0)
+  try {
+    $bash = Get-GitBash
+    if (-not $bash) { return $false }
+    $script:SalidaBash = @(& $bash ($Script.Replace('\', '/')) @Argumentos 2>&1 | ForEach-Object {
+      $linea = [string]$_
+      if ($linea -cmatch '^PROGRESO (\d{1,3}) (.+)$') {
+        Write-Progress -Activity 'Router Labcron LLM' -Status $Matches[2] -PercentComplete ([int]$Matches[1])
+      } else {
+        Write-Host $linea
+        $linea -replace '\x1b\[[0-9;]*m', ''
+      }
+    })
+    return ($LASTEXITCODE -eq 0)
+  } finally {
+    Write-Progress -Activity 'Router Labcron LLM' -Completed
+  }
 }
 
 function Get-MotivoBash {
@@ -164,37 +173,89 @@ function Get-Atraso {
   return [int]$n
 }
 
-function Test-RepoLimpio {
-  param([string]$Ruta)
-  $cambios = ((& git -C $Ruta status --porcelain 2>$null) | Out-String).Trim()
-  return (-not $cambios)
-}
-
-# Clona si falta; si existe, limpio y con rama remota, trae lo nuevo con git pull --ff-only.
+# Clona si falta y respalda la copia completa si no se puede actualizar.
 function Sync-Repo {
   param([string]$Nombre, [string]$Ruta, [string]$Url)
-  if (-not (Test-Path $Ruta)) {
-    if ($script:Modo -ne 'instalar') {
-      if ($script:Modo -eq 'revisar') { Add-Resultado $Nombre 'falta' 'lo instala este instalador' } else { Add-Resultado $Nombre 'no' 'no instalada' }
+  $existe = Test-Path -LiteralPath $Ruta
+  if (-not $existe -and $script:Modo -ne 'instalar') {
+    if ($script:Modo -eq 'revisar') { Add-Resultado $Nombre 'falta' 'lo instala este instalador' } else { Add-Resultado $Nombre 'no' 'no instalada' }
+    return $false
+  }
+  $reintento = 'git clone ' + $Url + ' "' + $Ruta + '"'
+  if (-not (Test-Comando 'git')) { Add-Resultado $Nombre 'falta' 'primero hace falta Git'; return $false }
+
+  $respaldo = $null
+  if ($existe) {
+    $vieja = -not (Test-Path -LiteralPath (Join-Path $Ruta '.git'))
+    if (-not $vieja) {
+      $origin = ((& git -C $Ruta remote get-url origin 2>$null) | Out-String).Trim()
+      $vieja = $LASTEXITCODE -ne 0 -or ($origin -replace '\.git$') -ne ($Url -replace '\.git$')
+    }
+    if (-not $vieja) {
+      $cambios = & git --no-optional-locks -C $Ruta status --porcelain --untracked-files=no 2>$null
+      $vieja = $LASTEXITCODE -ne 0 -or [bool]$cambios
+    }
+    if (-not $vieja) {
+      if ($script:Modo -eq 'revisar') {
+        # Usa las referencias locales para no modificar el repositorio en la revisión.
+        $distancia = ((& git -C $Ruta rev-list --left-right --count 'HEAD...@{u}' 2>$null) | Out-String).Trim()
+        if ($LASTEXITCODE -eq 0) {
+          $adelanto, $atraso = $distancia -split '\s+'
+          if ([int]$adelanto -eq 0 -or [int]$atraso -eq 0) {
+            if ([int]$atraso -gt 0) { Add-Resultado $Nombre 'nuevo' ('{0} cambios nuevos' -f $atraso) }
+            else { Add-Resultado $Nombre 'ok' 'al día' }
+            return $true
+          }
+        }
+      } else {
+        $revisiones = & git -C $Ruta rev-parse HEAD '@{u}' 2>$null
+        if ($LASTEXITCODE -eq 0) {
+          & git -C $Ruta pull -q --ff-only | Out-Host
+          if ($LASTEXITCODE -eq 0) {
+            $atraso = & git -C $Ruta rev-list --count ($revisiones[0] + '..HEAD')
+            if ($atraso -eq '0') { Add-Resultado $Nombre 'ok' 'al día' }
+            elseif ($atraso) { Add-Resultado $Nombre 'hecho' ('actualizada ({0} cambios)' -f $atraso) }
+            else { Add-Resultado $Nombre 'hecho' 'actualizada' }
+            return $true
+          }
+        }
+      }
+    }
+    if ($script:Modo -eq 'revisar') {
+      Add-Resultado $Nombre 'nuevo' 'copia vieja: el instalador la reemplaza'
       return $false
     }
-    if (-not (Test-Comando 'git')) { Add-Resultado $Nombre 'falta' 'primero hace falta Git'; return $false }
-    Write-Progreso ('clonando ' + $Url)
-    New-Item -ItemType Directory -Path (Split-Path $Ruta -Parent) -Force | Out-Null
-    & git clone -q $Url $Ruta | Out-Host
-    if ($LASTEXITCODE -ne 0) { Add-Resultado $Nombre 'falta' ('git clone falló; reintenta: git clone ' + $Url + ' "' + $Ruta + '"'); return $false }
-    Add-Resultado $Nombre 'hecho' 'instalada'
-    return $true
+
+    $reintento = if ($PSCommandPath) { '& "' + $PSCommandPath + '"' }
+      else { "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Labcron-x/orquestador-labcron/main/instalar.ps1)))" }
+    if ($script:Modo -eq 'actualizar') { $reintento += ' -Actualizar' }
+    $dirRespaldos = Join-Path $Casa '.labcron-respaldos'
+    $respaldo = Join-Path $dirRespaldos ('{0}-{1}' -f (Split-Path $Ruta -Leaf), (Get-Date -Format 'yyyyMMdd-HHmmss'))
+    try {
+      New-Item -ItemType Directory -Path $dirRespaldos -Force -ErrorAction Stop | Out-Null
+      [IO.Directory]::Move($Ruta, $respaldo)
+    } catch {
+      Add-Resultado $Nombre 'falta' ('no se pudo mover al respaldo: ' + $_.Exception.Message + '; reintenta: ' + $reintento)
+      return $false
+    }
   }
-  if (-not (Test-Path (Join-Path $Ruta '.git'))) { Add-Resultado $Nombre 'ok' 'instalada (no es un repo git: no se actualiza)'; return $true }
-  $atraso = Get-Atraso $Ruta
-  if ($atraso -lt 0) { Add-Resultado $Nombre 'ok' 'instalada (sin rama remota: no se actualiza)'; return $true }
-  if ($atraso -eq 0) { Add-Resultado $Nombre 'ok' 'al día'; return $true }
-  if ($script:Modo -eq 'revisar') { Add-Resultado $Nombre 'nuevo' ('{0} cambios nuevos' -f $atraso); return $true }
-  if (-not (Test-RepoLimpio $Ruta)) { Add-Resultado $Nombre 'falta' 'tiene cambios locales: no la actualicé'; return $true }
-  & git -C $Ruta pull -q --ff-only | Out-Host
-  if ($LASTEXITCODE -ne 0) { Add-Resultado $Nombre 'falta' ('git pull falló; reintenta: git -C "' + $Ruta + '" pull --ff-only'); return $true }
-  Add-Resultado $Nombre 'hecho' ('actualizada ({0} cambios)' -f $atraso)
+
+  try {
+    Write-Progreso ('clonando ' + $Url)
+    New-Item -ItemType Directory -Path (Split-Path $Ruta -Parent) -Force -ErrorAction Stop | Out-Null
+    & git clone -q $Url $Ruta | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw ('git clone falló (código {0})' -f $LASTEXITCODE) }
+  } catch {
+    $motivo = $_.Exception.Message
+    if ($respaldo) {
+      try { [IO.Directory]::Move($respaldo, $Ruta) }
+      catch { $motivo += '; no se pudo devolver la copia, sigue en ' + $respaldo + ': ' + $_.Exception.Message }
+    }
+    Add-Resultado $Nombre 'falta' ($motivo + '; reintenta: ' + $reintento)
+    return $false
+  }
+  if ($respaldo) { Add-Resultado $Nombre 'hecho' "reemplazada: la copia anterior no se podía actualizar (respaldo en $respaldo)" }
+  else { Add-Resultado $Nombre 'hecho' 'instalada' }
   return $true
 }
 
@@ -337,6 +398,7 @@ if (-not (Test-Path (Join-Path $Router '.git'))) {
   $atraso = Get-Atraso $Router
   if ($atraso -le 0) { Add-Resultado 'Router Labcron LLM' 'ok' 'al día' }
   elseif ($script:Modo -eq 'revisar') { Add-Resultado 'Router Labcron LLM' 'nuevo' ('{0} cambios nuevos' -f $atraso) }
+  elseif (-not $hayOrq) { Add-Resultado 'Router Labcron LLM' 'falta' 'primero repara la skill del orquestador (ver arriba)' }
   else {
     Write-Progreso 'labcron-llm.sh actualizar: baja, compila y reinicia el router (unos minutos)...'
     $ok = Invoke-Bash $labcronSh @('actualizar')
@@ -391,22 +453,22 @@ if ($script:Modo -ne 'actualizar') {
 
 # Clave unificada de Labcron LLM: si ya está lista (instalación anterior), no se vuelve a pedir.
 $labcronKeyLista = $false
-if (($script:Modo -ne 'actualizar') -and (Test-Path $labcronSh) -and (Get-GitBash)) {
+if (($script:Modo -ne 'actualizar') -and $hayOrq -and (Test-Path $labcronSh) -and (Get-GitBash)) {
   $null = Invoke-Bash $labcronSh @('lista')
   $codigoLista = $LASTEXITCODE
   if ($codigoLista -eq 0) { $labcronKeyLista = $true; Add-Resultado 'Clave de Labcron LLM' 'ok' 'lista' }
-  elseif ($codigoLista -eq 1) { Add-Resultado 'Clave de Labcron LLM' 'falta' 'sin clave unificada' }
+  elseif ($codigoLista -eq 1) { Add-Resultado 'Clave de Labcron LLM' 'panel' 'se guarda sola al entrar al panel' }
   elseif ($codigoLista -eq 2) { Add-Resultado 'Clave de Labcron LLM' 'falta' 'clave guardada; arranca el router con labcron-llm.sh iniciar' }
-  elseif ($codigoLista -eq 3) { Add-Resultado 'Clave de Labcron LLM' 'falta' 'el router rechaza la clave guardada; cópiala de nuevo' }
-  elseif ($codigoLista -eq 4) { Add-Resultado 'Clave de Labcron LLM' 'falta' 'faltan keys de proveedores en el panel (Keys)' }
+  elseif ($codigoLista -eq 3) { Add-Resultado 'Clave de Labcron LLM' 'panel' 'vuelve a guardarla desde el panel' }
+  elseif ($codigoLista -eq 4) { Add-Resultado 'Clave de Labcron LLM' 'panel' 'agrega keys gratis de proveedores en el panel (Keys)' }
 }
 
 Write-Paso 'Resumen'
 foreach ($r in $script:Resultados) {
-  $simbolo = @{ ok = '✓'; hecho = '✓'; nuevo = '↑'; falta = '✗'; no = '—' }[$r.Estado]
-  $color = @{ ok = 'Green'; hecho = 'Green'; nuevo = 'Yellow'; falta = 'Red'; no = 'DarkGray' }[$r.Estado]
+  $simbolo = @{ ok = '✓'; hecho = '✓'; nuevo = '↑'; falta = '✗'; no = '—'; panel = '→' }[$r.Estado]
+  $color = @{ ok = 'Green'; hecho = 'Green'; nuevo = 'Yellow'; falta = 'Red'; no = 'DarkGray'; panel = 'Cyan' }[$r.Estado]
   $texto = $r.Nombre
-  if ($r.Estado -eq 'falta' -and $r.Nota) { $texto = $r.Nombre + ': ' + $r.Nota }
+  if ($r.Estado -in @('falta', 'panel') -and $r.Nota) { $texto = $r.Nombre + ': ' + $r.Nota }
   Write-Host ('  {0} {1}' -f $simbolo, $texto) -ForegroundColor $color
 }
 $fallas = @($script:Resultados | Where-Object { $_.Estado -eq 'falta' }).Count
@@ -417,20 +479,17 @@ if ($script:Modo -eq 'revisar') {
   Write-Host 'Solo revisión: no se instaló ni se cambió nada.' -ForegroundColor Cyan
   if ($fallas -gt 0 -or $nuevos -gt 0) { Write-Host 'Para instalar lo que falta y actualizar todo, corre el instalador sin -Revisar.' }
 } elseif ($script:Modo -eq 'instalar') {
-  Write-Host 'Lo que solo puedes hacer tú (una vez):' -ForegroundColor Cyan
-  $n = 1
-  if ($labcronKeyLista) {
-    Write-Host '  Labcron LLM ya tiene tu clave: no hace falta configurarla de nuevo.'
-  } else {
-    Write-Host '  1. En el panel que se abre: crea tu cuenta local, agrega keys gratis de proveedores y copia la clave unificada.'
-    Write-Host '     Guárdala con: bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh clave <clave>'
-    $n = 2
-  }
-  Write-Host ('  {0}. Abre claude en una terminal e inicia sesión.' -f $n)
-  Write-Host ('  {0}. Corre: codex login' -f ($n + 1))
-  Write-Host 'Después usa el ícono Labcron del Escritorio para abrir Claude, Codex y el router.'
+  if ($labcronKeyLista) { Write-Host 'Labcron LLM ya tiene tu clave.' }
+  Write-Host 'Se abre el panel Labcron: ahí ves lo que falta y lo completas con un clic (cuenta local, keys de proveedores, clave, sesión de Claude y de Codex).'
+  Write-Host 'Después, el ícono Labcron del Escritorio vuelve a abrir el panel.'
+  $pendientesPanel = @($script:Resultados | Where-Object { $_.Estado -eq 'panel' }).Count
+  if ($pendientesPanel -gt 0) { Write-Host ('Se completan en el panel: {0}.' -f $pendientesPanel) -ForegroundColor Cyan }
   if (Test-Path $Lanzador) {
-    try { Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-File', $Lanzador) -WindowStyle Hidden } catch {}
+    try { Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-File', ('"' + $Lanzador + '"')) -WindowStyle Hidden } catch {}
+  } else {
+    $url = $env:LABCRON_URL
+    if ([string]::IsNullOrWhiteSpace($url)) { $url = 'http://localhost:3001' }
+    try { Start-Process ($url.TrimEnd('/') + '/inicio') } catch {}
   }
 } else {
   Write-Host 'Actualización terminada. El panel se recarga solo cuando el router vuelve.' -ForegroundColor Cyan

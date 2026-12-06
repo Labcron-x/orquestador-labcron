@@ -9,7 +9,7 @@
 #      labcron-llm.sh configurar    agrega el proveedor "labcron" a OpenCode
 #      labcron-llm.sh prueba        estado + una llamada real a /v1/chat/completions
 #      labcron-llm.sh actualizar    sincroniza el router con GitHub, recompila y reinicia
-#      con LABCRON_LLM_DESARROLLO=1 nunca toca una copia del router con cambios propios
+#      con LABCRON_LLM_DESARROLLO=1 nunca toca git en la copia del router (compila lo que hay)
 set -u
 source "$(dirname "$0")/comun.sh" ""
 URL=${LABCRON_URL:-${FREELLM_URL:-http://localhost:3001}}; URL=${URL%/}
@@ -204,24 +204,162 @@ instalar_comando() {
   echo "Comando claude-labcron instalado en $bin"
 }
 
-compilar() {
-  ( cd "$DIR" &&
-    { con_node npm ci --no-audit --no-fund --loglevel=error ||
-      { sleep 5; con_node npm ci --no-audit --no-fund --loglevel=error; }; } &&
-    con_node npm run build --silent ) > "$DIR/instalacion.log" 2>&1
+contar_paquetes() {
+  local manifiesto cantidad=0
+  for manifiesto in node_modules/[!@]*/package.json node_modules/@*/*/package.json; do
+    [ -f "$manifiesto" ] || continue
+    (( cantidad += 1 ))
+  done
+  printf '%s\n' "$cantidad"
 }
+
+avance_compilacion() {
+  local porcentaje=$1 texto=$2 ahora=$SECONDS linea barra='' i
+  if [ -t 1 ]; then
+    for ((i=0; i<20; i++)); do
+      if (( i < porcentaje / 5 )); then barra+='█'; else barra+='░'; fi
+    done
+    printf -v linea '  [%s] %3d%% %s · %d:%02d' "$barra" "$porcentaje" "$texto" \
+      "$(( (ahora - inicio) / 60 ))" "$(( (ahora - inicio) % 60 ))"
+    printf '\r%s%*s' "$linea" "$(( ancho > ${#linea} ? ancho - ${#linea} : 0 ))" ''
+    ancho=${#linea}
+  elif [[ "$fase" != "$fase_mostrada" ]] ||
+       { (( ahora - salida >= 5 )) && [[ "$porcentaje $texto" != "$avance_mostrado" ]]; }; then
+    printf 'PROGRESO %d %s · %d:%02d\n' "$porcentaje" "$texto" \
+      "$(( (ahora - inicio) / 60 ))" "$(( (ahora - inicio) % 60 ))"
+    fase_mostrada=$fase avance_mostrado="$porcentaje $texto" salida=$ahora
+  fi
+}
+
+fase_compilada() {
+  local tiempo=$(( SECONDS - inicio ))
+  if (( ancho )); then printf '\r%*s\r' "$ancho" ''; ancho=0; fi
+  printf '  ✓ %s (%d:%02d)\n' "$1" "$(( tiempo / 60 ))" "$(( tiempo % 60 ))"
+}
+
+vigilar_npm() {
+  local pid winpid='' cantidad tamano ahora porcentaje pausa
+  local ultimo=$SECONDS fase_anterior=$fase inicio_fase=$SECONDS
+  local cantidad_anterior tamano_anterior
+  cantidad_anterior=$(contar_paquetes)
+  tamano_anterior=$(wc -c < "$log")
+  ( con_node npm "$@" ) >> "$log" 2>&1 &
+  pid=$!
+  if [ -n "$WIN" ]; then read -r winpid 2>/dev/null < "/proc/$pid/winpid" || winpid=''; fi
+  sleep "$(( limite < 2 ? limite : 2 ))"
+  while :; do
+    ahora=$SECONDS
+    while (( fase >= 2 && fase < 5 )) && [ "${dist[fase]}" -nt "$marca" ]; do
+      if (( fase < 4 )); then fase_compilada "${terminada[fase]}"; fi
+      (( fase += 1 ))
+      inicio_fase=$ahora
+      if (( fase < 5 )); then avance_compilacion "${base[fase]}" "${etapa[fase]}"; fi
+    done
+    if ! kill -0 "$pid" 2>/dev/null; then wait "$pid"; return $?; fi
+
+    cantidad=$(contar_paquetes)
+    tamano=$(wc -c < "$log")
+    if [[ "$cantidad $tamano $fase" != "$cantidad_anterior $tamano_anterior $fase_anterior" ]]; then
+      ultimo=$ahora cantidad_anterior=$cantidad tamano_anterior=$tamano fase_anterior=$fase
+    fi
+    if (( ahora - ultimo >= limite )); then
+      if ! kill -0 "$pid" 2>/dev/null; then wait "$pid"; return $?; fi
+      if [ -z "$WIN" ] || ! [[ "$winpid" =~ ^[1-9][0-9]*$ ]] ||
+         ! taskkill //F //T //PID "$winpid" >> "$log" 2>&1; then
+        kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null
+      fi
+      wait "$pid" 2>/dev/null
+      printf 'No avanzó en %s s: lo detuve.\n' "$limite" >> "$log"
+      sin_avance=1
+      return 1
+    fi
+
+    if (( fase < 2 )); then
+      porcentaje=$(( esperados ? 58 * cantidad / esperados : 0 ))
+      (( porcentaje > 58 )) && porcentaje=58
+      avance_compilacion "$porcentaje" "${etapa[fase]} ($(( cantidad < esperados ? cantidad : esperados )) de $esperados)"
+    elif (( fase < 5 )); then
+      porcentaje=$(( base[fase] + (base[fase+1] - base[fase]) * (ahora - inicio_fase) / duracion[fase] ))
+      (( porcentaje >= base[fase+1] )) && porcentaje=$(( base[fase+1] - 1 ))
+      avance_compilacion "$porcentaje" "${etapa[fase]}"
+    fi
+    pausa=$(( limite - (ahora - ultimo) ))
+    (( pausa > 2 )) && pausa=2
+    sleep "$pausa"
+  done
+}
+
+compilar() (
+  cd "$DIR" || return 1
+  local log="$DIR/instalacion.log" marca='' codigo=0 sin_avance=0
+  local inicio=$SECONDS fase=0 fase_mostrada=-1 salida=0 avance_mostrado='' ancho=0
+  local esperados limite=${LABCRON_LLM_SIN_AVANCE_SEG:-300}
+  local etapa=('Instalando dependencias' 'Reintentando dependencias' 'Compilando el servidor' 'Compilando la CLI' 'Compilando el panel')
+  local dist=('' '' server/dist/index.js cli/dist/index.js client/dist/index.html)
+  local terminada=('' '' 'Servidor compilado' 'CLI compilada' 'Panel compilado')
+  local base=(0 0 60 75 80 99) duracion=(0 0 25 5 40)
+  local ci=(ci --no-audit --no-fund --loglevel=error)
+  : > "$log" || return 1
+  [[ "$limite" =~ ^[1-9][0-9]*$ ]] || limite=300
+  # Bash da al trabajo de npm su propio grupo para poder detenerlo completo.
+  set -m
+  esperados=$(con_node node -e '
+    const admite = (lista, valor) => !lista || (!lista.includes("!" + valor) &&
+      (lista.includes("any") || lista.includes(valor) || lista.every(x => x.startsWith("!"))));
+    const { packages } = require("./package-lock.json");
+    console.log(Object.entries(packages).filter(([ruta, paquete]) =>
+      /^node_modules\/(?:@[^/]+\/[^/]+|[^/@][^/]*)$/.test(ruta) &&
+      admite(paquete.os, process.platform) && admite(paquete.cpu, process.arch)).length);
+  ' 2>> "$log") || esperados=0
+
+  avance_compilacion 0 "${etapa[fase]} (0 de $esperados)"
+  if ! vigilar_npm "${ci[@]}"; then
+    fase=1
+    avance_compilacion 0 "${etapa[fase]} (0 de $esperados)"
+    sleep 5
+    vigilar_npm "${ci[@]}" || codigo=$?
+  fi
+  if (( codigo == 0 )); then
+    fase_compilada 'Dependencias instaladas'
+    if marca=$(mktemp .labcron-build.XXXXXX); then
+      fase=2
+      avance_compilacion "${base[fase]}" "${etapa[fase]}"
+      vigilar_npm run build --silent || codigo=$?
+      rm -f "$marca"
+      if (( codigo == 0 && fase == 5 )); then
+        fase_compilada "${terminada[4]}"
+        fase=6
+        avance_compilacion 100 'Compilación terminada'
+      fi
+    else
+      codigo=1
+    fi
+  fi
+  (( ancho )) && printf '\n'
+  if (( codigo != 0 && sin_avance )); then
+    local espera="$limite s"
+    (( limite % 60 == 0 )) && espera="$(( limite / 60 )) minutos"
+    printf 'La instalación no avanzó en %s (¿antivirus o internet lento?). Vuelve a correr el instalador.\n' "$espera"
+  fi
+  return "$codigo"
+)
 
 poner_al_dia() {
   local rama cambios fecha
   git -C "$DIR" fetch -q origin main \
-    || { echo "No pude bajar la versión nueva del router (¿sin internet?)"; return 1; }
+    || {
+      echo "No pude bajar la versión nueva del router (¿sin internet?)"
+      [ "${LABCRON_LLM_DESARROLLO:-}" = 1 ] && return 0
+      return 1
+    }
   if rama=$(git -C "$DIR" branch --show-current) &&
      cambios=$(git -C "$DIR" status --porcelain --untracked-files=no); then
     if [ "$rama" = main ] && [ -z "$cambios" ] && git -C "$DIR" merge-base --is-ancestor HEAD origin/main; then
+      [ "${LABCRON_LLM_DESARROLLO:-}" = 1 ] && return 0
       git -C "$DIR" merge -q --ff-only --no-overwrite-ignore origin/main && return 0
     elif [ "${LABCRON_LLM_DESARROLLO:-}" = 1 ]; then
-      echo "La copia del router tiene cambios propios o se separó de GitHub; en modo desarrollo no la toco (LABCRON_LLM_DESARROLLO=1)."
-      return 1
+      echo "La copia del router tiene cambios propios o se separó de GitHub; en modo desarrollo no la toco y compilo lo que hay (LABCRON_LLM_DESARROLLO=1)."
+      return 0
     elif fecha=$(date +%Y%m%d-%H%M%S) &&
          { [ -z "$cambios" ] || git -C "$DIR" stash push -q -m "labcron: respaldo $fecha"; } &&
          git -C "$DIR" branch -f "respaldo-$fecha" HEAD &&
@@ -253,7 +391,8 @@ instalar() {
     fijar_puerto || return 1
   fi
   local commit
-  if [ -f "$DIR/node_modules/.labcron-compilado" ] &&
+  if [ "${LABCRON_LLM_DESARROLLO:-}" != 1 ] &&
+     [ -f "$DIR/node_modules/.labcron-compilado" ] &&
      commit=$(git -C "$DIR" rev-parse HEAD) &&
      [ "$(cat "$DIR/node_modules/.labcron-compilado")" = "$commit" ] &&
      [ -f "$DIR/server/dist/index.js" ] && [ -f "$DIR/client/dist/index.html" ]; then
