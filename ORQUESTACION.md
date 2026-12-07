@@ -11,8 +11,9 @@ Cada agente es un adaptador en `agentes/<nombre>.sh`; `scripts/agentes.sh` muest
 | `gemini-cli` | `gemini` | Google (gratis) | contexto largo, reemplazo de agy | `auto_edit` → `GEMINI_CLI_APROBACION=yolo` |
 | `labcron` | `opencode` + router [Labcron LLM](https://github.com/Labcron-x/labcron-llmapi) local | keys gratis de proveedores (Groq, Cerebras, Google, OpenRouter...) en su panel | respaldo cuando los demás se quedan sin cuota: el router salta de proveedor en cada 429; se arranca solo | igual que `opencode` (`OPENCODE_FLAGS`) |
 | `codex` | `codex` | ChatGPT (pago) | **2.º en inteligencia tras Claude**: tareas complejas, depuración difícil, refactors grandes, revisión de lo delicado, documentos (plugins propios) | `workspace-write`: solo el worktree, sin red |
+| `local` | `opencode` + Strata (modelo local en la GPU), **sin** el router | ninguna: Strata lo instala y enciende Labcron (Modelos locales); la clave sale de su arranque o de `STRATA_KEY` | pruebas y tareas chicas sin cuota ni internet; lento y de a una (Strata atiende una petición a la vez). Viene desactivado: se activa en Labcron → Orquestador → Prioridad de agentes | igual que `opencode` (`OPENCODE_FLAGS`) |
 
-Alias aceptados: `gemini`/`antigravity` → `agy`, `oc` → `opencode`, `gcli` → `gemini-cli`, `freellm` → `labcron`.
+Alias aceptados: `gemini`/`antigravity` → `agy`, `oc` → `opencode`, `gcli` → `gemini-cli`, `freellm` → `labcron`, `strata` → `local`.
 
 **Modo lectura** (`**Modo:** lectura`, o tareas `REV-*`/`INV-*`, o `ORQ_MODO=lectura`): cada adaptador arranca en solo
 lectura real (agy/OpenCode/Gemini en modo `plan`, Codex con sandbox `read-only`). Si el worktree cambia igual, el

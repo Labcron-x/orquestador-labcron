@@ -11,6 +11,7 @@ normalizar_agente() {
     oc) echo opencode ;;
     gcli|gemini_cli) echo gemini-cli ;;
     freellm|freellmapi|labcron-llm) echo labcron ;;
+    strata) echo local ;;
     *) echo "$1" ;;
   esac
 }

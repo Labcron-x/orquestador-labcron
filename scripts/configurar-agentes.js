@@ -102,6 +102,16 @@ if (hay("opencode")) {
     };
     n++;
   }
+  // Strata (agente "local"): el modelo local directo, sin el router. agentes/local.sh exporta la URL y la clave.
+  if (!j.provider.strata) {
+    const paquetes = ["compact", "balanced", "ultra"].map(p => `qwen4-35b-a3b-${p}`);
+    j.provider.strata = {
+      npm: "@ai-sdk/openai-compatible", name: "Strata (local)",
+      options: { baseURL: "{env:STRATA_BASE_URL}", apiKey: "{env:STRATA_KEY}" },
+      models: Object.fromEntries(paquetes.map(m => [m, { name: `Strata ${m}`, tool_call: true, limit: { context: 131072, output: 32768 } }])),
+    };
+    n++;
+  }
   if (!j.$schema) j.$schema = "https://opencode.ai/config.json";
   if (n) { escribir(p, j); hecho.push(`opencode: ${n} cambios en ${p}`); }
   skillDocumentos(path.join(dir, "skills"), "opencode");
