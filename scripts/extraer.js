@@ -1,11 +1,12 @@
 // Lee el registro de cualquier agente (agy, OpenCode, Gemini CLI, Codex).
-// Uso: node extraer.js <registro> [--sesion | --respuesta | --uso [--desde <bytes>]]
+// Uso: node extraer.js <registro> [--sesion | --respuesta | --uso [--desde <bytes>] | --bloqueo <bytes>]
 const fs = require("fs");
 const [, , ruta, modo] = process.argv;
 let texto = "";
 if (fs.existsSync(ruta)) {
-  const desde = modo === "--uso" && process.argv.includes("--desde")
-    ? Number(process.argv[process.argv.indexOf("--desde") + 1]) : 0;
+  const desde = modo === "--bloqueo" ? Number(process.argv[4] ?? 0)
+    : modo === "--uso" && process.argv.includes("--desde")
+      ? Number(process.argv[process.argv.indexOf("--desde") + 1]) : 0;
   if (!Number.isSafeInteger(desde) || desde < 0) throw new Error("Byte inicial inválido");
   const fd = fs.openSync(ruta, "r");
   try {
@@ -13,6 +14,51 @@ if (fs.existsSync(ruta)) {
     const leidos = fs.readSync(fd, buffer, 0, buffer.length, desde);
     texto = buffer.toString("utf8", 0, leidos);
   } finally { fs.closeSync(fd); }
+}
+
+const lineas = texto.split(/\r?\n/);
+
+if (modo === "--bloqueo") {
+  const patron = /out of credits|quota exceeded|quota reached|RESOURCE_EXHAUSTED|insufficient_quota|usage limit|limit_exceeded|All models exhausted/i;
+  const frase = valor => (typeof valor === "string" ? valor : JSON.stringify(valor) ?? "").match(patron)?.[0];
+  function bloqueo(e) {
+    if (Array.isArray(e)) return e.map(bloqueo).find(Boolean);
+    if (!e || typeof e !== "object") return;
+    if (e.type === "error" || e.type === "turn.failed" || e.event === "error")
+      return frase([e.error, e.message, e.code, e.status]);
+    if (e.type === "result") {
+      const fallo = e.is_error === true || e.status === "error" || /^error_/.test(e.subtype);
+      return frase([e.error, e.errors, e.status, fallo ? e.message : null,
+        fallo && typeof e.result === "string" ? e.result : null]);
+    }
+    if (e.event === "result" || e.type === "exec.completed")
+      return frase([e.error, e.result?.error, e.result?.status]);
+    // Gemini CLI en modo JSON y errores del proveedor sin tipo de evento.
+    if (!e.type && !e.event) return frase(e.error);
+  }
+
+  let bloque = "", cierre = "";
+  for (const linea of lineas) {
+    const t = linea.trim();
+    let encontrado;
+    if (cierre) {
+      bloque += "\n" + linea;
+      if (linea.trimEnd() !== cierre) continue;
+      try { encontrado = bloqueo(JSON.parse(bloque)); } catch {}
+      cierre = "";
+    } else if (t === "{" || t === "[") {
+      // Gemini CLI -o json imprime el objeto con sangría, incluso al fallar.
+      bloque = linea;
+      cierre = linea.match(/^\s*/)[0] + (t === "{" ? "}" : "]");
+    } else if (t.startsWith("{") || /^\[\s*[\[\{"]/.test(t)) {
+      // Una línea JSON aún incompleta no es stderr.
+      try { encontrado = bloqueo(JSON.parse(t)); } catch {}
+    } else {
+      encontrado = frase(t);  // Los CLI escriben los diagnósticos de stderr en texto plano.
+    }
+    if (encontrado) { process.stdout.write(encontrado); break; }
+  }
+  process.exit(0);
 }
 
 const numero = n => typeof n === "number" && Number.isFinite(n) && n >= 0 ? n : 0;
@@ -66,7 +112,7 @@ function uso(e) {
       e.total_cost_usd ?? (e.result && e.result.total_cost_usd));
   }
 }
-for (const linea of texto.split(/\r?\n/)) {
+for (const linea of lineas) {
   if (linea.startsWith("----- cambio de agente")) {
     // En --uso manda el tramo de bytes; el resumen conserva los intentos de cada agente.
     if (modo !== "--uso") cerrarUso();
@@ -106,7 +152,6 @@ function visitar(e) {
   if (e.error && typeof e.error === "object" && e.error.message) errores.push(String(e.error.message));
 }
 
-const lineas = texto.split(/\r?\n/);
 let algunJson = false;
 for (const l of lineas) {
   const t = l.trim();
