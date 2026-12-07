@@ -24,6 +24,8 @@ ORQ_CONSULTA="opencode"       # preguntas sin repo (consultar.sh)
 # CODEX_ESCALA="@high @xhigh"
 # LABCRON_MODELO="labcron/auto:balanced"   # auto | auto:fast | auto:balanced | auto:smart | auto:reliable | auto:<perfil>
 # LABCRON_ESCALA="labcron/auto:balanced labcron/auto:reliable labcron/auto:fast labcron/auto:smart"
+# LOCAL_RAZONAMIENTO="low"    # off | low (por defecto) | high | xhigh
+# LOCAL_VIGILAR_MAX_MIN="120"  # tope total de minutos del agente local
 
 # ── Labcron LLM (agente "labcron"): guias/labcron-llm.md · scripts/labcron-llm.sh ──
 # LABCRON_URL="http://localhost:3001"

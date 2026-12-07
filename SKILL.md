@@ -61,6 +61,7 @@ agente para lo complejo; lo rutinario va a los gratuitos para no gastar la cuota
 | Imágenes (ilustraciones, fondos, maquetas) | `agy` (genera imágenes) |
 | Sistemas web con la sesión del usuario (administradores, portales, formularios con login) | **Claude**, no se delega (ver abajo) |
 
+- Asigna a `local` solo tareas de 1–2 archivos chicos (menos de ~20 KB en total). Indica las líneas a tocar, copia en la tarea lo que necesite de otros archivos y ordénale que no explore ni abra otros archivos. Pide solo la prueba o el lint del archivo. Divide las tareas más grandes en pasos o asígnalas a otro agente.
 - **Sistemas con la sesión del usuario:** los navegadores de los agentes son aislados y corren en segundo plano; nadie
   puede iniciar sesión ahí. Hazlo tú con el MCP `chrome-devtools`: abre la página, pide al usuario que inicie sesión
   en esa ventana y te avise; nunca pidas ni escribas su contraseña. Delega en paralelo lo que no necesita sesión
@@ -92,9 +93,10 @@ agente para lo complejo; lo rutinario va a los gratuitos para no gastar la cuota
    sesión, usa `bash $S/scripts/fondo.sh lanzar <agente> <ID> ...` y luego `bash $S/scripts/esperar-fondo.sh [clave...]`
    (con `run_in_background`; código 124 = plazo sin terminar, vuelve a llamar).
    **Vigilante (sin tokens):** `lanzar.sh` y `reintentar.sh` revisan en bash cada 5 min (`ORQ_VIGILAR_SEG=300`) que el
-   registro del agente crezca. Si no crece en 2 revisiones (`ORQ_VIGILAR_CICLOS=2`, 10 min) o aparece un bloqueo
-   conocido (sin créditos o cuota), detienen el agente, imprimen `ALERTA: agente colgado (...)` y
-   salen con código 124. No hagas polling tú: al ver la ALERTA, reintenta con otro modelo/agente según el escalado.
+   registro del agente crezca. Tras 2 revisiones sin actividad (`ORQ_VIGILAR_CICLOS=2`, 10 min) o un bloqueo conocido,
+   detienen el agente, imprimen `ALERTA: agente colgado (...)` y salen con código 124. Las frases de cuota solo cuentan
+   en errores del CLI o del proveedor. `local` omite la búsqueda de cuota y sigue activo mientras Strata avance, con un
+   tope total de `LOCAL_VIGILAR_MAX_MIN` (120 min por defecto). No hagas polling tú. Al ver la ALERTA, reintenta según el escalado.
 3. **Validar** con el resumen (no abras el registro): reporte, commits y `diff --stat` dentro de lo permitido,
    denegadas, **ALERTA** de push o de modo lectura violado, consumo de tokens, cambios sin commit. Corre **tú** la verificación en el worktree. Documentos:
    ORQUESTACION.md § 5.
