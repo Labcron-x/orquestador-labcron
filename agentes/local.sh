@@ -47,7 +47,11 @@ local_listo() {  # <modelo pedido>
   # LOCAL_RAZONAMIENTO=off|low|high|xhigh (por defecto off) viaja como reasoning_effort en cada llamada.
   OPENCODE_CONFIG_CONTENT=$(node -e '
     const [modelo, esfuerzo, mcp] = process.argv.slice(1);
-    const c = { provider: { strata: { models: { [modelo]: { options: { reasoningEffort: esfuerzo } } } } } };
+    // Muestreo que recomienda la ficha de Qwen4-35B-A3B en Strata, sin y con razonamiento.
+    const muestreo = esfuerzo === "off"
+      ? { temperature: 0.7, top_p: 0.8, top_k: 20, presence_penalty: 1.5 }
+      : { temperature: 1.0, top_p: 0.95, top_k: 20, presence_penalty: 0 };
+    const c = { provider: { strata: { models: { [modelo]: { options: { reasoningEffort: esfuerzo, ...muestreo } } } } } };
     if (mcp !== "1") c.mcp = Object.fromEntries(["playwright", "markitdown", "context7", "chrome-devtools"].map(n => [n, { enabled: false }]));
     console.log(JSON.stringify(c));' "$servido" "${LOCAL_RAZONAMIENTO:-off}" "${LOCAL_MCP:-0}") || return 7
   export OPENCODE_CONFIG_CONTENT
