@@ -68,11 +68,94 @@ done
 
 (
   ORQ_CONFIG=/dev/null source "$DIR_SKILL/scripts/comun.sh" ""
-  printf '{"type":"exec.completed","result":{"status":"limit_%s"}}\n' exceeded > "$TMP_PRUEBA/registro"
-  sleep() { :; }
+  unset VIGILAR_CUOTA VIGILAR_MAX_MIN
+  registro=$TMP_PRUEBA/registro
+  ORQ_VIGILAR_SEG=15 ORQ_VIGILAR_CICLOS=10
+  sleep() { revisiones=$((revisiones + 1)); SECONDS=$((SECONDS + $1)); }
+  kill() { [ "$revisiones" -lt 5 ]; }
   detener_agente() { :; }
-  if vigilar_agente "$BASHPID" "$TMP_PRUEBA/registro"; then exit 1; fi
-  grep -q '^ALERTA: agente colgado (bloqueo conocido:' "$TMP_PRUEBA/registro"
+  sin_corte() {
+    revisiones=0
+    vigilar_agente "$BASHPID" "$registro" "${1:-0}"
+    if grep -q '^ALERTA:' "$registro"; then exit 1; fi
+  }
+  corte() {
+    revisiones=0
+    if vigilar_agente "$BASHPID" "$registro" >/dev/null; then exit 1; fi
+    grep -Fxq "ALERTA: agente colgado ($1). Detenido por el vigilante." "$registro"
+  }
+
+  printf '%s\n' '{"type":"tool_use","part":{"state":{"output":"limit_exceeded"}}}' > "$registro"
+  sin_corte
+  printf '%s\n' '{"type":"error","error":{"data":{"message":"quota exceeded"}}}' > "$registro"
+  corte 'bloqueo conocido: quota exceeded'
+  printf '%s\n' 'RESOURCE_EXHAUSTED' > "$registro"
+  corte 'bloqueo conocido: RESOURCE_EXHAUSTED'
+  printf '%s\n' 'RESOURCE_EXHAUSTED' > "$registro"
+  VIGILAR_CUOTA=0 sin_corte
+  sin_corte "$(wc -c < "$registro")"
+
+  : > "$registro"
+  ORQ_VIGILAR_SEG=1 ORQ_VIGILAR_CICLOS=2
+  agente_vivo() { return 0; }
+  sin_corte
+  agente_vivo() { return 1; }
+  corte 'sin actividad en el registro por 2 s'
+  : > "$registro"
+  agente_vivo() { return 0; }
+  ORQ_VIGILAR_SEG=60 VIGILAR_MAX_MIN=1 corte 'tiempo máximo (1 min)'
+  : > "$registro"
+  VIGILAR_MAX_MIN=0 corte 'tiempo máximo (0 min)'
+
+  LOCAL_VIGILAR_MAX_MIN=90
+  cargar_agente local
+  [ "$VIGILAR_CUOTA" = 0 ]
+  [ "$VIGILAR_MAX_MIN" = 90 ]
+  declare -F agente_vivo >/dev/null
+  cargar_agente opencode
+  [ -z "${VIGILAR_CUOTA+x}${VIGILAR_MAX_MIN+x}" ]
+  if declare -F agente_vivo >/dev/null; then exit 1; fi
+  echo 'Vigilante: cuota, bytes previos, actividad, tope y cambio de adaptador OK'
+)
+
+(
+  ORQ_CONFIG=/dev/null source "$DIR_SKILL/scripts/comun.sh" ""
+  unset LOCAL_VIGILAR_MAX_MIN LOCAL_RAZONAMIENTO STRATA_KEY STRATA_URL STRATA_BASE_URL
+  cargar_agente local
+  [ "$VIGILAR_MAX_MIN" = 120 ]
+  strata_arranque() {
+    case $1 in port) echo 4321 ;; api_key) echo clave-ficticia ;; esac
+  }
+  curl() {
+    [ "$5" = 'Authorization: Bearer clave-ficticia' ] || return 1
+    case $6 in
+      "$url_prueba/metrics") [ "$3" = 5 ] && printf '%s\n' "$metricas_prueba" ;;
+      "$url_prueba/v1/models") printf '%s\n' '{"data":[{"id":"modelo-local"}]}' ;;
+      *) return 1 ;;
+    esac
+  }
+  url_prueba=http://127.0.0.1:4321
+  metricas_prueba='{"live":{"state":"prompt","prompt_read":10,"generated":0,"elapsed_s":1}}'
+  agente_vivo
+  if agente_vivo; then exit 1; fi
+  url_prueba=http://127.0.0.1:1234
+  STRATA_URL=$url_prueba/v1/ STRATA_KEY=clave-ficticia
+  metricas_prueba='{"live":{"state":"prompt","prompt_read":11,"generated":0,"elapsed_s":1}}'
+  agente_vivo
+  metricas_prueba='{"live":{"state":"thinking","prompt_read":11,"generated":0,"elapsed_s":2}}'
+  agente_vivo
+  metricas_prueba='{"live":{"state":"generating","prompt_read":11,"generated":1,"elapsed_s":2}}'
+  agente_vivo
+  metricas_prueba='{"live":{"state":"idle","prompt_read":0,"generated":0,"elapsed_s":0}}'
+  if agente_vivo; then exit 1; fi
+  metricas_prueba='más tarde'
+  if agente_vivo; then exit 1; fi
+  if STRATA_URL=http://127.0.0.1:1235 agente_vivo; then exit 1; fi
+  local_listo strata/auto
+  node -e 'const a = require("assert"), c = JSON.parse(process.env.OPENCODE_CONFIG_CONTENT);
+    a.deepStrictEqual(c.provider.strata.models["modelo-local"].options,
+      {reasoningEffort: "low", temperature: 1, top_p: 0.95, top_k: 20, presence_penalty: 0});'
+  echo 'Strata simulado: conexión, progreso, inactividad y razonamiento low OK'
 )
 
 node - "$DIR_SKILL" "$TMP_PRUEBA" <<'NODE'
@@ -85,6 +168,30 @@ assert.strictEqual(extraer('--sesion'), 'gemini-1');
 assert.strictEqual(extraer('--respuesta'), 'Reporte Gemini completo');
 assert(!extraer().includes('Errores:'));
 console.log('Gemini CLI: sesión=gemini-1; respuesta=Reporte Gemini completo');
+
+escribir([{type: 'tool_use', part: {state: {status: 'error', error: 'limit_exceeded'}}},
+  {type: 'item.completed', item: {type: 'command_execution', aggregated_output: 'quota exceeded'}},
+  {type: 'tool_result', error: {message: 'RESOURCE_EXHAUSTED'}},
+  {type: 'function_call_output', output: 'out of credits'},
+  {type: 'item.completed', item: {type: 'agent_message', text: 'usage limit'}},
+  {type: 'result', result: 'quota reached', is_error: false},
+  {event: 'step_update', step_update: {step_type: 'tool', tool_info: {output: 'quota reached'}}},
+  {event: 'result', result: {response: 'limit_exceeded'}}]);
+assert.strictEqual(extraer('--bloqueo'), '');
+for (const evento of [{type: 'error', message: 'insufficient_quota'},
+  {type: 'turn.failed', error: {message: 'insufficient_quota'}},
+  {type: 'exec.completed', result: {status: 'insufficient_quota'}},
+  {type: 'result', status: 'error', error: {message: 'insufficient_quota'}},
+  {type: 'result', is_error: true, result: 'insufficient_quota'},
+  {event: 'result', result: {status: 'ERROR', error: 'insufficient_quota'}}]) {
+  escribir([evento]);
+  assert.strictEqual(extraer('--bloqueo'), 'insufficient_quota');
+}
+fs.writeFileSync(registro, 'Aviso\n' + JSON.stringify({response: 'quota reached'}, null, 2) + '\n');
+assert.strictEqual(extraer('--bloqueo'), '');
+fs.appendFileSync(registro, JSON.stringify({error: {status: 'RESOURCE_EXHAUSTED'}}, null, 2) + '\n');
+assert.strictEqual(extraer('--bloqueo'), 'RESOURCE_EXHAUSTED');
+console.log('Cuota: formatos de error, herramientas y respuestas JSON OK');
 NODE
 
 # El instalador se prueba con funciones exportadas: no instala ni configura nada real.
@@ -93,6 +200,7 @@ for opciones in '' '--documentos' '--libreoffice'; do
   : > "$TMP_PRUEBA/instalacion"
   "$BASH" -c '
     codex() { :; }; setx() { :; }
+    mkdir() { return 1; }  # La prueba no escribe configuración en el perfil real.
     command() {
       if [ "${1:-}" = -v ] && [ "${2:-}" = opencode ]; then return 1; fi
       builtin command "$@"

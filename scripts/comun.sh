@@ -21,6 +21,8 @@ cargar_agente() {  # <nombre>
   local f="$DIR_SKILL/agentes/$AGENTE.sh"
   [ -f "$f" ] || { echo "Agente desconocido: $1. Disponibles: $(ls "$DIR_SKILL/agentes" | sed 's/\.sh$//' | tr '\n' ' ')"; return 2; }
   BIN=""; MODELO_DEF=""; ESCALA=""
+  unset VIGILAR_CUOTA VIGILAR_MAX_MIN
+  unset -f agente_vivo
   source "$f"
   [ -n "$BIN" ] && { [ -x "$BIN" ] || command -v "$BIN" >/dev/null; } || {
     echo "$AGENTE no está instalado. Instalar: $INSTALAR · Luego: $LOGIN"; return 3; }
@@ -112,9 +114,6 @@ commit_pendiente() {
     && echo "Commit automático de lo pendiente." || echo "AVISO: falló el commit automático (¿hooks?)."
 }
 
-# Vigilante sin tokens: cada ORQ_VIGILAR_SEG (300 s) mira si el registro del agente creció.
-# Si no crece en ORQ_VIGILAR_CICLOS revisiones seguidas (2 → 10 min), o el registro muestra un
-# bloqueo conocido (sin créditos o cuota), corta el agente y deja ALERTA.
 procesos_de_tarea() {  # <ID> → PIDs de Windows con la marca de este orquestador, repo y tarea.
   ORQ_MARCA="[orq-claude $REPO/$1]" powershell.exe -NoProfile -Command 'Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match [regex]::Escape($env:ORQ_MARCA) -and $_.Name -ne "powershell.exe" } | ForEach-Object { $_.ProcessId }' 2>/dev/null | tr -d '\r'
 }
@@ -126,18 +125,31 @@ detener_agente() {  # <pid de bash> [ID]: en Windows se busca el exe del agente 
   wp=$(cat "/proc/$1/winpid" 2>/dev/null) && taskkill //F //T //PID "$wp" >/dev/null 2>&1
   pkill -P "$1" 2>/dev/null; kill "$1" 2>/dev/null
 }
+# Vigilante sin tokens: revisa errores de cuota cada 15 s y actividad cada ORQ_VIGILAR_SEG (300 s).
 vigilar_agente() {  # <pid> <registro> [bytes previos: solo se revisa lo que escribe este intento]
-  local pid=$1 log=$2 desde=$(( ${3:-0} + 1 )) seg=${ORQ_VIGILAR_SEG:-300} ciclos=${ORQ_VIGILAR_CICLOS:-2}
-  local previo=-1 quietos=0 t=0 tam motivo="" patron
-  # Por partes: leer este código no debe confundirse con un bloqueo real del agente.
-  patron="out of ""credits|quota ""exceeded|quota ""reached|RESOURCE_""EXHAUSTED|insufficient_""quota|usage ""limit|limit_""exceeded|All models ""exhausted"
+  local pid=$1 log=$2 desde=${3:-0} seg=${ORQ_VIGILAR_SEG:-300} ciclos=${ORQ_VIGILAR_CICLOS:-2}
+  local previo=$desde quietos=0 inicio=$SECONDS revision=$SECONDS cuota=$SECONDS paso=15 tope="" tam motivo="" bloqueo=""
+  if (( seg > 0 && seg < paso )); then paso=$seg; fi
+  if [[ ${VIGILAR_MAX_MIN:-} =~ ^[0-9]+$ ]]; then tope=$((10#$VIGILAR_MAX_MIN * 60)); fi
   while kill -0 "$pid" 2>/dev/null; do
-    sleep 15; t=$((t + 15))
-    if tail -c +"$desde" "$log" 2>/dev/null | grep -qiE "$patron"; then
-      motivo="bloqueo conocido: $(tail -c +"$desde" "$log" | grep -oiE "$patron" | head -1)"
-    elif [ $t -ge "$seg" ]; then
-      t=0; tam=$(wc -c < "$log" 2>/dev/null || echo 0)
-      if [ "$tam" -eq "$previo" ]; then quietos=$((quietos + 1)); else quietos=0; fi
+    sleep "$paso"
+    if [ "${VIGILAR_CUOTA:-1}" != 0 ] && (( SECONDS - cuota >= 15 )); then
+      cuota=$SECONDS
+      bloqueo=$(node "$DIR_SCRIPTS/extraer.js" "$log" --bloqueo "$desde" 2>/dev/null) || bloqueo=""
+    fi
+    if [ -n "$bloqueo" ]; then
+      motivo="bloqueo conocido: $bloqueo"
+    elif ! kill -0 "$pid" 2>/dev/null; then
+      break
+    elif [ -n "$tope" ] && (( SECONDS - inicio >= tope )); then
+      motivo="tiempo máximo ($VIGILAR_MAX_MIN min)"
+    elif (( SECONDS - revision >= seg )); then
+      revision=$SECONDS; tam=$(wc -c 2>/dev/null < "$log" || echo 0)
+      if [ "$tam" -ne "$previo" ] || { declare -F agente_vivo >/dev/null && agente_vivo; }; then
+        quietos=0
+      else
+        quietos=$((quietos + 1))
+      fi
       previo=$tam
       [ $quietos -ge "$ciclos" ] && motivo="sin actividad en el registro por $((seg * ciclos)) s"
     fi

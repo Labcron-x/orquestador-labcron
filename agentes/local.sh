@@ -9,6 +9,9 @@ ESCALA=${LOCAL_ESCALA:-"strata/auto"}
 INSTALAR="npm i -g opencode-ai; luego en el panel de Labcron: Modelos locales → Strata → instalar y encender"
 LOGIN="no pide login: la clave la toma de Strata (o de STRATA_KEY en el config personal)"
 FUERTE="modelo local en tu GPU (Strata), sin router, cuota ni internet; lento y de a una tarea: cosas chicas y pruebas"
+VIGILAR_CUOTA=0
+VIGILAR_MAX_MIN=${LOCAL_VIGILAR_MAX_MIN:-120}
+STRATA_AVANCE=""
 
 # Lee port y api_key del arranque más reciente de Strata (sin imprimir la clave).
 strata_arranque() {  # <campo>
@@ -25,13 +28,33 @@ strata_arranque() {  # <campo>
     process.exit(1);' "$dir" "$1" 2>/dev/null
 }
 
+strata_conexion() {  # Completa url y key en la función que llama.
+  url=${STRATA_URL:-}; [ -n "$url" ] || url="http://127.0.0.1:$(strata_arranque port || echo 3012)"
+  url=${url%/}; url=${url%/v1}
+  key=${STRATA_KEY:-}; [ -n "$key" ] || key=$(strata_arranque api_key) || key=""
+}
+
+agente_vivo() {
+  local url key metricas anterior=$STRATA_AVANCE
+  STRATA_AVANCE=""
+  strata_conexion
+  if [ -n "$key" ] && metricas=$(curl -fsS -m 5 -H "Authorization: Bearer $key" "$url/metrics" 2>/dev/null); then
+    STRATA_AVANCE=$(node -e '
+      try {
+        const {state, prompt_read, generated, elapsed_s} = JSON.parse(require("fs").readFileSync(0, "utf8")).live;
+        const avance = [prompt_read, generated, elapsed_s];
+        if (typeof state === "string" && state && state !== "idle" && avance.every(Number.isFinite))
+          console.log(JSON.stringify(avance));
+      } catch {}' <<< "$metricas") || return 1
+  fi
+  [ -n "$STRATA_AVANCE" ] && [ "$STRATA_AVANCE" != "$anterior" ]
+}
+
 # Antes de lanzar: Strata encendido, clave aceptada y el modelo pedido es el que está cargado.
 # Deja listo MODELO_LOCAL (strata/<id>) para OpenCode.
 local_listo() {  # <modelo pedido>
   local url key servido
-  url=${STRATA_URL:-}; [ -n "$url" ] || url="http://127.0.0.1:$(strata_arranque port || echo 3012)"
-  url=${url%/}; url=${url%/v1}
-  key=${STRATA_KEY:-}; [ -n "$key" ] || key=$(strata_arranque api_key) || key=""
+  strata_conexion
   [ -n "$key" ] || { echo "No encuentro la clave de Strata. ¿Lo encendiste alguna vez desde Labcron → Modelos locales? (o pon STRATA_KEY en el config personal)"; return 7; }
   servido=$(curl -fsS -m 8 -H "Authorization: Bearer $key" "$url/v1/models" 2>/dev/null \
     | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const m=(JSON.parse(s).data||[])[0];if(m&&m.id)console.log(m.id)}catch{}})')
@@ -43,8 +66,8 @@ local_listo() {  # <modelo pedido>
   export STRATA_KEY=$key STRATA_BASE_URL="$url/v1"
   MODELO_LOCAL="strata/$servido"
   # Sin MCP: sus herramientas suman ~15k tokens que Strata relee a ~80 t/s (≈3 min más por llamada). LOCAL_MCP=1 los deja.
-  # Sin razonamiento: Strata arranca con thinking alto y a ~7 t/s se va casi todo el tiempo en pensar.
-  # LOCAL_RAZONAMIENTO=off|low|high|xhigh (por defecto off) viaja como reasoning_effort en cada llamada.
+  # Con low, un paso chico medido tardó 5 min. Con high, el modelo llegó a pensar miles de tokens.
+  # LOCAL_RAZONAMIENTO=off|low|high|xhigh (por defecto low) viaja como reasoning_effort en cada llamada.
   OPENCODE_CONFIG_CONTENT=$(node -e '
     const [modelo, esfuerzo, mcp] = process.argv.slice(1);
     // Muestreo que recomienda la ficha de Qwen4-35B-A3B en Strata, sin y con razonamiento.
@@ -53,7 +76,7 @@ local_listo() {  # <modelo pedido>
       : { temperature: 1.0, top_p: 0.95, top_k: 20, presence_penalty: 0 };
     const c = { provider: { strata: { models: { [modelo]: { options: { reasoningEffort: esfuerzo, ...muestreo } } } } } };
     if (mcp !== "1") c.mcp = Object.fromEntries(["playwright", "markitdown", "context7", "chrome-devtools"].map(n => [n, { enabled: false }]));
-    console.log(JSON.stringify(c));' "$servido" "${LOCAL_RAZONAMIENTO:-off}" "${LOCAL_MCP:-0}") || return 7
+    console.log(JSON.stringify(c));' "$servido" "${LOCAL_RAZONAMIENTO:-low}" "${LOCAL_MCP:-0}") || return 7
   export OPENCODE_CONFIG_CONTENT
 }
 
