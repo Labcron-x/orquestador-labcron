@@ -170,8 +170,8 @@ agota. El instalador ya lo deja corriendo en http://localhost:3001; falta lo que
 2. Copia la clave unificada y guárdala: `bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh clave <clave>`
 3. Comprueba: `bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh prueba`
 
-Al empezar cada sesión, el orquestador arranca el router si está apagado y abre su panel
-(para no abrir el panel: `LABCRON_PANEL=0` en tu config personal).
+Al empezar cada sesión, el orquestador arranca el router si está apagado; el panel se abre con el ícono Labcron
+(para que se abra también en cada sesión: `LABCRON_PANEL=1` en tu config personal).
 
 **Llevar tus keys a otra PC:** en el panel, **Keys → Exportar → Cifrado**, pon una contraseña y se descarga
 `super-key.labcron` (cifrado en el navegador con AES-256). En la otra PC: **Keys → Añadir clave → Archivos**, sube el
@@ -321,8 +321,8 @@ Basado en `claude-orquestador`. El modo lectura, el consumo y el trabajo en segu
   usa `/mcp` para desactivar los que no uses en esa sesión y `/context` para ver qué ocupa el contexto.
 - Mantén corto el "Siguiente paso" de `ESTADO.md` y borra lo hecho para que `inicio.sh` pueda mostrarlo entero en cada
   arranque.
-- `orq consumo` muestra el gasto de los agentes. Pon `LABCRON_PANEL=0` en tu config para evitar que el panel se abra
-  en cada arranque. Eso solo reduce las ventanas que se abren, sin afectar al consumo de tokens.
+- `orq consumo` muestra el gasto de los agentes. El panel ya no se abre en cada arranque (`LABCRON_PANEL=1` lo
+  vuelve a abrir); eso solo cambia las ventanas que se abren, sin afectar al consumo de tokens.
 
 ## Contribuir
 
