@@ -43,7 +43,14 @@ local_listo() {  # <modelo pedido>
   export STRATA_KEY=$key STRATA_BASE_URL="$url/v1"
   MODELO_LOCAL="strata/$servido"
   # Sin MCP: sus herramientas suman ~15k tokens que Strata relee a ~80 t/s (≈3 min más por llamada). LOCAL_MCP=1 los deja.
-  [ "${LOCAL_MCP:-0}" = 1 ] || export OPENCODE_CONFIG_CONTENT='{"mcp":{"playwright":{"enabled":false},"markitdown":{"enabled":false},"context7":{"enabled":false},"chrome-devtools":{"enabled":false}}}'
+  # Sin razonamiento: Strata arranca con thinking alto y a ~7 t/s se va casi todo el tiempo en pensar.
+  # LOCAL_RAZONAMIENTO=off|low|high|xhigh (por defecto off) viaja como reasoning_effort en cada llamada.
+  OPENCODE_CONFIG_CONTENT=$(node -e '
+    const [modelo, esfuerzo, mcp] = process.argv.slice(1);
+    const c = { provider: { strata: { models: { [modelo]: { options: { reasoningEffort: esfuerzo } } } } } };
+    if (mcp !== "1") c.mcp = Object.fromEntries(["playwright", "markitdown", "context7", "chrome-devtools"].map(n => [n, { enabled: false }]));
+    console.log(JSON.stringify(c));' "$servido" "${LOCAL_RAZONAMIENTO:-off}" "${LOCAL_MCP:-0}") || return 7
+  export OPENCODE_CONFIG_CONTENT
 }
 
 # OpenCode lee {env:STRATA_KEY} y {env:STRATA_BASE_URL} (el config personal no exporta variables).
