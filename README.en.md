@@ -43,7 +43,7 @@ Labcron fixes this: **Claude thinks, splits work and validates**, tasks run acro
 
 | 🤖 **Orchestrator** | 🔀 **Labcron Router LLM** |
 |---|---|
-| Claude as the lead that splits, assigns and validates. | Over 1,000 million free tokens per month. |
+| Claude as the lead that splits, assigns and validates. | Over 1,000 million free tokens per month, and it grows with every key your team adds. |
 | Several AIs in parallel, each in its own copy. | 46 providers and 438 free models. |
 | A finished result, not loose pieces. | A single OpenAI-compatible `/v1`, with your keys encrypted. |
 | 🧠 **Local models (Strata)** | 🎨 **Marketing skills** |
@@ -196,6 +196,11 @@ bash ~/.claude/skills/orquestar-agentes/instalar.sh
 The installer leaves the router running at http://localhost:3001. Only the account part is left:
 
 1. In the panel, **create your local account** and under **Keys** add free provider keys (Groq, Cerebras, Google AI Studio, OpenRouter, Mistral, NVIDIA...).
+
+   > 👥 **Working as a team?** Each person can add their own key for the same provider: the panel adds up the
+   > quota of all of them and spreads requests across them. More people, more tokens for everyone. Use only keys from
+   > each member's own account: providers don't allow several free accounts for the same person.
+
 2. **Copy the unified key** and save it:
    ```bash
    bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh clave <key>
