@@ -43,7 +43,7 @@ Labcron los resuelve: **Claude piensa, reparte y valida**, las tareas se hacen e
 
 | 🤖 **Orquestador** | 🔀 **Labcron Router LLM** |
 |---|---|
-| Claude como jefe que divide, reparte y valida. | Más de 1.000 millones de tokens gratis al mes. |
+| Claude como jefe que divide, reparte y valida. | Más de 1.000 millones de tokens gratis al mes, y crece con cada key de tu equipo. |
 | Varias IAs en paralelo, cada una en su copia. | 46 proveedores y 438 modelos gratuitos. |
 | Resultado completo, no piezas sueltas. | Un solo `/v1` compatible con OpenAI, con tus keys cifradas. |
 | 🧠 **Modelos locales (Strata)** | 🎨 **Skills de marketing** |
@@ -196,6 +196,11 @@ bash ~/.claude/skills/orquestar-agentes/instalar.sh
 El instalador ya deja el router corriendo en http://localhost:3001. Solo falta lo que pide cuenta:
 
 1. En el panel, **crea tu cuenta local** y en **Keys** agrega keys gratis de proveedores (Groq, Cerebras, Google AI Studio, OpenRouter, Mistral, NVIDIA...).
+
+   > 👥 **¿Trabajas en equipo?** Cada persona puede agregar su propia key del mismo proveedor: el panel suma la cuota
+   > de todas y reparte las peticiones entre ellas. Más personas, más tokens para todos. Usa solo keys de cuentas
+   > propias de cada integrante: los proveedores no permiten varias cuentas gratis de una misma persona.
+
 2. **Copia la clave unificada** y guárdala:
    ```bash
    bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh clave <clave>
