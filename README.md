@@ -316,7 +316,6 @@ Guías y repos:
 
 El orquestador se basa en `claude-orquestador`. El modo lectura, el consumo y el trabajo en segundo plano vienen de [orquestar-codex](https://github.com/Labcron-x/orquestar-codex), inspirados en parte en [delegate-skills](https://github.com/amElnagdy/delegate-skills) (MIT, Ahmed Mohammed).
 
-El **Labcron Router LLM** es una versión de [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi) © 2026 Tashfeen Ahmed, distribuida bajo la licencia MIT.
 
 ### Contribuir
 

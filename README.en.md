@@ -316,7 +316,6 @@ Guides and repos:
 
 The orchestrator is based on `claude-orquestador`. Read-only mode, usage tracking and background work come from [orquestar-codex](https://github.com/Labcron-x/orquestar-codex), inspired in part by [delegate-skills](https://github.com/amElnagdy/delegate-skills) (MIT, Ahmed Mohammed).
 
-The **Labcron Router LLM** is a version of [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi) © 2026 Tashfeen Ahmed, distributed under the MIT license.
 
 ### Contributing
 
