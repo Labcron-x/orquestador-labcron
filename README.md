@@ -1,330 +1,322 @@
 <div align="center">
 
-# Orquestador Labcron
+<img src="assets/banner.png" alt="Orquestador + Labcron Router LLM" width="100%">
 
-### Un equipo de IAs trabajando para ti, con Claude como jefe de proyecto.
+# Orquestador + Labcron Router LLM
 
-**Tú pides el resultado en español. Claude lo divide en tareas, se las reparte a varias IAs que trabajan al mismo
-tiempo, revisa lo que entregan y te devuelve el trabajo terminado.**
+### Varias IAs trabajando para ti, con Claude como jefe de proyecto.
 
-`5 agentes de IA` · `trabajo en paralelo` · `~10.000 millones de tokens gratis al mes con Labcron LLM` · `instalación en 2 comandos`
+**Tú pides el resultado en español. Claude lo divide, se lo reparte a varias IAs que trabajan a la vez, revisa lo que entregan y te lo devuelve terminado.**
+Además, el **Labcron Router LLM** suma la cuota gratis de decenas de proveedores y el instalador de Windows deja todo listo con el ícono **Labcron** en el Escritorio.
+
+![Plataformas](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-374151)
+![Tokens gratis](https://img.shields.io/badge/%2B1.000%20millones-tokens%20gratis%2Fmes-16a34a)
+![Claude Code](https://img.shields.io/badge/Claude%20Code-skill-7c3aed)
+
+[![Descargar para Windows](https://img.shields.io/badge/⬇_Descargar_para_Windows-Labcron--Setup.exe-16a34a?style=for-the-badge&logo=windows)](https://github.com/Labcron-x/orquestador-labcron/releases/latest/download/Labcron-Setup.exe)
+
+[**Instalar**](#instalación) · [Qué incluye](#qué-incluye-todo-en-uno) · [Orquestadores](#orquestadores) · [Skills](#skills) · [Strata](#strata) · [REA](#rea) · [Cómo funciona](#cómo-funciona) · [English](README.en.md)
 
 </div>
 
 ---
 
-## ¿Por qué usarlo?
+## El problema → la solución
 
-| Sin orquestador | Con Orquestador Labcron |
+Trabajar con una sola IA tiene tres frenos conocidos:
+
+- **La cuota se acaba.** Justo cuando más la necesitas, te deja esperando.
+- **Una sola IA lo hace todo.** Avanza paso a paso, sin ayuda, y tarda.
+- **Gastas tokens caros en lo rutinario.** Lo de todos los días no necesita el modelo más potente.
+
+Labcron los resuelve: **Claude piensa, reparte y valida**, las tareas se hacen entre varias IAs en paralelo y el router aporta cuota gratis de decenas de proveedores. Tú solo pides y apruebas.
+
+| Sin Labcron | Con Labcron |
 |---|---|
 | Una sola IA hace todo, paso a paso | **Varias IAs trabajan a la vez**, cada una en su propia copia del proyecto |
-| Se acaba la cuota y te quedas esperando | **Nunca te quedas sin IA:** si una se agota, el trabajo pasa a otra, y con Labcron LLM tienes decenas de proveedores gratis de respaldo |
+| Se acaba la cuota y te quedas esperando | **No te quedas sin IA:** si un proveedor se agota, el router salta a otro de la cuota gratis |
 | Gastas los tokens caros de Claude en trabajo rutinario | **Claude solo piensa y revisa.** El trabajo pesado lo hacen agentes gratuitos o más baratos |
 | Tienes que revisar todo tú | **Claude valida cada entrega** antes de integrarla: pruebas, cambios y reportes |
 | Miedo a que la IA rompa algo o publique sin permiso | **Seguro por diseño:** los agentes no pueden subir código ni publicar, y las revisiones corren en solo lectura |
 
-## ¿Qué puede hacer por ti?
+## Qué incluye (todo en uno)
 
-- 💻 **Programar:** nuevas funciones, correcciones y pruebas, en paralelo.
-- 🔍 **Revisar código** sin tocar nada, con una IA distinta de la que lo escribió.
-- 🌐 **Probar tu web** en el navegador: flujos, errores, rendimiento y vista móvil.
-- 🧑‍💼 **Trabajar en sistemas con tu usuario:** llenar formularios y cargar datos en administradores. Tú inicias sesión; la IA nunca ve tu contraseña.
-- 📄 **Documentos:** Word, Excel, PowerPoint y PDF.
-- 🔎 **Investigar:** comparar opciones, resumir y leer documentación.
-- 🎨 **Marketing:** imágenes, posts, anuncios, videos, noticias con SEO y reportes de métricas. Nada se publica sin tu aprobación.
+| 🤖 **Orquestador** | 🔀 **Labcron Router LLM** |
+|---|---|
+| Claude como jefe que divide, reparte y valida. | Más de 1.000 millones de tokens gratis al mes. |
+| Varias IAs en paralelo, cada una en su copia. | 46 proveedores y 438 modelos gratuitos. |
+| Resultado completo, no piezas sueltas. | Un solo `/v1` compatible con OpenAI, con tus keys cifradas. |
+| 🧠 **Modelos locales (Strata)** | 🎨 **Skills de marketing** |
+| Corre modelos en tu GPU, sin cuota ni internet. | Posts y anuncios para Facebook e Instagram. |
+| Ideal para pruebas y tareas chicas. | Videos verticales para TikTok, Reels y Stories. |
+| Se enciende desde el panel cuando lo necesitas. | Noticias verificadas con SEO para tu web y redes. |
 
-## Empieza en 2 comandos
+<!-- CAPTURA: docs/img/panel-modelos.png -->
 
-```bash
-git clone https://github.com/Labcron-x/orquestador-labcron.git ~/.claude/skills/orquestar-agentes
-bash ~/.claude/skills/orquestar-agentes/instalar.sh
-```
 
-Luego, en Claude Code:
 
-```
-/orquestar-agentes Agrega el login con Google y sus pruebas
-```
+<a id="orquestadores"></a>
+## 🧭 Dos orquestadores: Claude y Codex
 
-Y listo: Claude arma el plan, lanza a los agentes y te avisa cuando todo está integrado.
+Elige quién lidera el equipo: ambos reparten trabajo entre varios agentes en paralelo y conviven en la misma máquina sin tocarse.
 
-¿PC con Windows desde cero? Usa el [instalador paso a paso](#instalar-en-windows-clientes-nuevos): instala todo lo que
-falta y deja el ícono **Labcron** en el Escritorio.
+| | Claude (orquestar-agentes) | Codex (orquestar-codex / orq-code) |
+|---|---|---|
+| **Quién es el jefe** | Claude (Claude Code) piensa, reparte, valida e integra | Codex piensa, reparte, valida e integra |
+| **Cómo se usa** | Skill `orquestar-agentes` con `/orquestar-agentes ...` en Claude Code | Skill `orquestar-codex` (orq-code) con `$orquestar-codex ...` en Codex |
+| **Agentes que reparte** | agy, OpenCode, Gemini CLI, Labcron y más | agy, OpenCode, Gemini CLI y Labcron LLM |
+| **Conviene si...** | Tienes plan de Claude (Pro o superior) | Tienes plan de ChatGPT / prefieres Codex como jefe |
 
----
+- **El instalador de Windows instala ambos** (`orquestar-agentes` y `orq-code`), listos para usar.
+- **Conviven sin tocarse:** cada uno tiene su propia config; puedes usar los dos en la misma máquina.
+- **Mismo modelo de trabajo:** el jefe piensa, reparte, valida e integra; los agentes trabajan en paralelo, cada uno en su copia, y **nada se publica sin tu aprobación**.
+
+Ejemplos: `/orquestar-agentes Agrega el login con Google y sus pruebas` · `$orquestar-codex Corrige el error del carrito y agrega su prueba`
+
+<a id="skills"></a>
+## 🎨 Skills: marketing y +500 más
+
+Crea piezas de marketing con la línea gráfica de tu proyecto y suma el catálogo del panel para instalar más.
+
+- **Posts y anuncios** (Facebook e Instagram): de una referencia a piezas con tu marca en Figma, exportadas a PNG con caption y UTM.
+- **Videos verticales** (TikTok, Reels y Stories): guion de 15-20 s, escenas animadas y montaje a MP4 con el texto por red.
+- **Noticias verificadas con SEO**: busca en fuentes confiables, confirma cada dato con fuentes oficiales y deja el texto listo para la web y redes, con portada.
+- **Nada se publica sin tu aprobación:** Claude decide y valida; los agentes buscan, redactan y preparan.
+- **Catálogo del panel:** «+500 skills, comandos y agentes» (332 skills, 99 comandos y 72 agentes listos para instalar en tus agentes desde la página Skills del panel).
+
+Ejemplo: `/orquestar-agentes Prepara 3 anuncios para Instagram de mi tienda con su UTM`
+
+**Cómo activarlo**
+1. Instala las skills: `bash ~/.claude/skills/orquestar-agentes/scripts/instalar-skills.sh` (el instalador ya las copia).
+2. Para los posts o videos, crea `docs/marketing/linea-grafica.md` en tu proyecto desde la plantilla de la skill y completa tu marca.
+3. Para más skills, abre la página **Skills** del panel e instala las que necesites.
+
+
+<a id="strata"></a>
+## 🧠 Modelos locales con Strata
+
+IA en tu propia GPU: sin cuota, sin internet y privado. **Qwen4-35B-A3B (35B, MoE) trabaja como un agente más del equipo que orquesta Claude** (el agente `local`).
+
+- **Corre Qwen4-35B-A3B (35B, MoE) en tarjetas gráficas desde 6 GB**: paquete **Compact, Balanced o Ultra** y el panel marca el recomendado para tu PC y si cabe.
+- **Sin cuota ni conexión:** los modelos corren en tu PC; la primera descarga es de 23 a 40 GB (solo la primera vez).
+- **Privado:** lo que pides se queda en tu equipo.
+- **Se instala sin permisos de administrador**, elige solo un disco con espacio y se enciende desde el panel (Modelos locales), con botón de encendido y **Monitor de Strata** para verlo trabajar.
+- **El orquestador lo usa como agente `local`** para tareas chicas y pruebas, directo desde tu tarjeta gráfica (sin router). Honesto: más lento que la nube y atiende una tarea a la vez.
+- **Solo Windows x64** (por ahora).
+
+Ejemplo: `/orquestar-agentes resume este README` (con el agente `local` activo en la prioridad del orquestador).
+
+**Cómo activarlo**
+1. Abre el panel en **Modelos locales** y descarga/enciende Strata (elige paquete; la primera descarga es de 23 a 40 GB).
+2. En **Orquestador → Prioridad de agentes** activa el agente `local` y elige el razonamiento (Bajo recomendado).
+3. Pide una tarea chica; si necesitas velocidad o tareas grandes, usa los agentes de la nube.
+
+<a id="rea"></a>
+## 🔬 REA · Ingeniería inversa (opcional)
+
+Analiza binarios y aplicaciones con tus agentes de IA, incluso empaquetados `.asar`.
+
+- **Analiza binarios y aplicaciones** (incluidos `.asar`) desde la página `/rea` del panel o como herramientas para tus agentes.
+- **~270 herramientas** para ingeniería inversa disponibles para los agentes cuando el módulo está encendido.
+- **Viene apagado por defecto:** solo atiende pedidos locales y, al apagarlo, REA se detiene.
+- **Se compila aparte:** `npm run rea:build` (pide Node `^22.23.4 || ^24.22.1 || >=26.12.1`). No va en Docker ni en la app de escritorio.
+- **Suma ~270 herramientas al contexto** de cada agente conectado, por eso es opcional.
+
+> **Aviso:** Úsalo con apps y binarios propios o que tengas permiso de analizar. REA es de [morluto](https://github.com/morluto/rea), licencia MIT.
+
+Ejemplo: `/orquestar-agentes analiza el .asar de mi app y dime qué hace su proceso principal`
+
+**Cómo activarlo**
+1. En la carpeta del router compila la copia incluida: `cd ~/labcron-llmapi` y luego `npm run rea:build`.
+2. Abre `/rea` en el panel y enciende el interruptor MCP (solo local).
+3. Pide un análisis; apágalo cuando termines para liberar el contexto de los agentes.
 
 ## Cómo funciona
 
-```
-              Tú ──▶ "Haz X"
-                       │
-                 ┌─────▼─────┐
-                 │  Claude   │  piensa, divide, revisa e integra
-                 └─────┬─────┘
-       ┌───────┬───────┼───────┬────────┐
-       ▼       ▼       ▼       ▼        ▼
-     agy  OpenCode  Gemini   Codex   Labcron LLM ──▶ Groq · Google · Cerebras · OpenRouter · ...
-       (cada uno en su copia del proyecto, al mismo tiempo)
+```mermaid
+flowchart LR
+    A[Tú pides el resultado] --> B[Claude divide y reparte]
+    B --> C[Agentes en paralelo<br/>agy, OpenCode, Codex...]
+    C --> D[Modelos de:<br/>Labcron Router LLM · 46 proveedores gratis<br/>Strata · tu GPU<br/>tu plan · Google/ChatGPT]
+    D --> E[Claude revisa e integra]
+    E --> F[Resultado terminado]
 ```
 
-**Claude orquesta y los agentes de CLI hacen el trabajo.** Los agentes disponibles son Antigravity (`agy`), OpenCode,
-Gemini CLI, Codex y **Labcron LLM** (`labcron`, la cuota gratis de decenas de proveedores), y puedes agregar otros.
-Sirve para cualquier proyecto y para consultas sueltas. Más detalle en
-[Qué puedes orquestar](#qué-puedes-orquestar).
+1. **Pides el resultado** en español, con `/orquestar-agentes`.
+2. **Claude divide** el trabajo en tareas y elige el agente para cada una.
+3. **Las IAs trabajan en paralelo**, cada una en su copia, con su propio plan, el Labcron Router LLM o Strata.
+4. **Claude revisa e integra** lo que entregan y te avisa cuando está listo.
 
-## Instalar en Windows (clientes nuevos)
+<!-- CAPTURA: docs/img/orquestador-en-accion.png -->
 
-Un solo instalador deja todo listo y al día, paso a paso. Abre **PowerShell** (no hace falta como administrador) y
-pega:
+## Instalación
+
+### Windows desde cero
+
+No hace falta saber programar. Si es tu primera vez:
+
+1. **Descarga** [`Labcron-Setup.exe`](https://github.com/Labcron-x/orquestador-labcron/releases/latest/download/Labcron-Setup.exe).
+2. **Ábrelo con doble clic.** No pide permisos de administrador.
+   > [!NOTE]
+   > El instalador aún no tiene firma digital, así que Windows puede mostrar «Windows protegió su PC»: haz clic en **Más información → Ejecutar de todas formas**. Es normal en programas nuevos sin firma.
+3. **Elige Instalar** y sigue el avance «Paso N de 11» (✓ listo, ↓ instalando, ↑ hay versión nueva, ✗ falta y qué hacer).
+4. **Busca el ícono Labcron** en el Escritorio y en el menú Inicio. Doble clic: arranca el router y abre el panel en tu navegador.
+5. **Crea tu cuenta** en el panel y agrega tus keys (siguiente apartado).
+
+Para actualizar, vuelve a correr [`Labcron-Setup.exe`](https://github.com/Labcron-x/orquestador-labcron/releases/latest/download/Labcron-Setup.exe): actualiza lo que ya tenías.
+
+<details>
+<summary>¿Prefieres la terminal?</summary>
+
+Abre **PowerShell** y pega:
 
 ```powershell
 irm https://raw.githubusercontent.com/Labcron-x/orquestador-labcron/main/instalar.ps1 | iex
 ```
 
-O baja [`Instalar-Labcron.cmd`](Instalar-Labcron.cmd) junto con [`instalar.ps1`](instalar.ps1) en la misma carpeta y
-haz doble clic.
+¿Prefieres doble clic? Baja [`Instalar-Labcron.cmd`](Instalar-Labcron.cmd) junto con [`instalar.ps1`](instalar.ps1) en la misma carpeta y ejecuta el `.cmd`.
 
-Si falla la compilación del router, marca **Reparar** en `Labcron-Setup.exe` o corre `Instalar-Labcron.cmd -Reparar` para reinstalarlo desde cero y conservar tu cuenta, tus keys y tu base.
+</details>
 
-Para quitar Labcron de Windows, marca **Desinstalar Labcron** en `Labcron-Setup.exe` o corre `Instalar-Labcron.cmd -Desinstalar` y escribe `SI`. El respaldo de tu cuenta, tus keys y tu base queda en `Labcron-respaldo-<fecha>` dentro de tu carpeta de usuario. Git, Node.js y los CLI de agentes se conservan.
+> ¿Algo falla? Marca **Reparar** en [`Labcron-Setup.exe`](https://github.com/Labcron-x/orquestador-labcron/releases/latest/download/Labcron-Setup.exe) o corre `Instalar-Labcron.cmd -Reparar`. Puedes volver a correr el instalador cuando quieras: completa lo que falte y actualiza el resto.
 
-Muestra cada paso como "Paso N de 11" con ✓ (listo), ↓ (instalando), ↑ (hay versión nueva) o ✗ (falta, y qué hacer).
-Instala lo que falta y **actualiza lo que ya estaba**:
+Para quitarlo: marca **Desinstalar Labcron** en [`Labcron-Setup.exe`](https://github.com/Labcron-x/orquestador-labcron/releases/latest/download/Labcron-Setup.exe) o corre `Instalar-Labcron.cmd -Desinstalar` y escribe `SI`. Tu cuenta, keys y base quedan respaldadas en `Labcron-respaldo-<fecha>` en tu carpeta de usuario.
 
-1. winget (si falta, abre Microsoft Store para instalar "Instalador de aplicación").
-2. Git for Windows, que incluye Git Bash.
-3. Node.js LTS.
-4. Claude Code (instalador oficial) o, si ya está, `claude update`.
-5. Codex (y pone al día OpenCode y Gemini CLI si están).
-6. Esta skill (orquestador de Claude) con `instalar.sh`: agentes, MCP y el router **Labcron LLM** corriendo.
-7. La skill **orq-code** (`orquestar-codex`) para Codex.
-8. El router Labcron LLM al día.
-9. La carpeta `~\proyectos`, donde el panel busca tus proyectos.
-10. El ícono **Labcron** en el Escritorio y en el menú Inicio.
-11. Resumen, y lo único que queda para ti: crear tu cuenta y agregar keys en el panel, iniciar sesión en `claude` y
-    correr `codex login`. El instalador nunca pide contraseñas ni keys.
+### Ya uso Claude Code
 
-Se puede volver a correr cuando quieras: completa lo que falte y actualiza el resto. El registro queda en
-`%TEMP%\labcron-instalar.log`.
-
-| Opción | Qué hace |
-|---|---|
-| `-Revisar` | Solo muestra qué falta y qué tiene versión nueva; no instala ni cambia nada |
-| `-Actualizar` | Solo actualiza lo que ya está instalado (es lo que abre el panel al elegir **Actualizar**) |
-
-Con las opciones, desde la carpeta del instalador: `powershell -ExecutionPolicy Bypass -File instalar.ps1 -Revisar`.
-Sin bajar nada: `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Labcron-x/orquestador-labcron/main/instalar.ps1))) -Revisar`.
-
-**El ícono Labcron** arranca el router si está apagado y abre el panel en `/inicio` como una app (ventana propia de
-Edge). Desde ahí eliges la carpeta del proyecto y abres **Claude**, **Claude gratis (Labcron)** u **orq-code (Codex)**
-en una terminal, y ves la lista de lo que falta, con un botón para completarlo.
-
-## Instalar (cada persona del equipo)
-
-Requisitos: git, Node.js y bash (en Windows, Git Bash). Python 3 solo si usas `--documentos` o `--libreoffice`.
+Dos comandos en tu terminal:
 
 ```bash
 git clone https://github.com/Labcron-x/orquestador-labcron.git ~/.claude/skills/orquestar-agentes
 bash ~/.claude/skills/orquestar-agentes/instalar.sh
 ```
 
-### Qué instala sin opciones
+### Activar Labcron Router LLM
 
-- Dos agentes, si faltan: **OpenCode** y **Gemini CLI**. Los demás se eligen con `--agentes` (abajo).
-- En cada CLI de agente: los MCP Playwright, Chrome DevTools y Context7, y las reglas que bloquean push, borrados,
-  publicación y despliegues.
-- En Claude Code (todos tus proyectos): el MCP `chrome-devtools`, y una línea en `~/.claude/CLAUDE.md` para que Claude
-  use la skill siempre que haya trabajo delegable.
-- El router **Labcron LLM** instalado y corriendo, y su panel abierto (ver abajo). Se instala siempre: no se puede omitir, y si falla la instalación termina con error.
-- La guía de documentos como skill de los agentes (solo texto), las skills del equipo (`skills/`) y tu config personal
-  en `~/.config/orquestar-agentes/config`.
+El instalador ya deja el router corriendo en http://localhost:3001. Solo falta lo que pide cuenta:
 
-**No instala nada de documentos:** ni librerías de Python, ni pandoc, ni LibreOffice. Son opcionales.
+1. En el panel, **crea tu cuenta local** y en **Keys** agrega keys gratis de proveedores (Groq, Cerebras, Google AI Studio, OpenRouter, Mistral, NVIDIA...).
+2. **Copia la clave unificada** y guárdala:
+   ```bash
+   bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh clave <clave>
+   ```
+3. **Comprueba** que responde:
+   ```bash
+   bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh prueba
+   ```
 
-### Opciones
+¿Se acabó la cuota de Claude a mitad de una conversación? En el panel, **Orquestador → Seguir con Labcron** continúa la misma charla con modelos gratis, con todo el historial.
 
-| Opción | Qué agrega | Espacio aprox. |
+### ✅ Comprueba que funciona
+
+En Claude Code, pide algo chico:
+
+```
+/orquestar-agentes Crea un archivo saludo.txt que diga "Hola desde Labcron"
+```
+
+Deberías ver a Claude repartir la tarea, a un agente hacerla y el archivo `saludo.txt` creado al final.
+
+## Ejemplos de uso
+
+Pídelo en español dentro de Claude Code:
+
+- **Código:** `/orquestar-agentes Agrega el login con Google y sus pruebas` → función implementada y probada.
+- **Revisión:** `/orquestar-agentes Revisa el último cambio del carrito` → hallazgos con archivo y línea, sin tocar nada.
+- **Web:** `/orquestar-agentes Revisa en móvil que el inicio no tenga errores de consola` → capturas y errores de red.
+- **Documento:** `/orquestar-agentes Arma un Excel de ventas por mes y un resumen en Word` → dos archivos listos.
+- **Marketing:** `/orquestar-agentes Prepara 3 anuncios para Instagram de mi tienda con su UTM` → piezas y textos por red.
+- **Investigación:** `/orquestar-agentes Compara tres pasarelas de pago para mi país` → comparación con fuentes.
+
+## Agentes incluidos
+
+| Agente | Para qué es fuerte | Costo |
 |---|---|---|
-| `--agentes "..."` | Elige los agentes en lugar de los dos por defecto: `agy opencode gemini-cli codex`. `agy` no va por npm: el instalador avisa que lo bajes de la web de Antigravity | según el agente |
-| `--documentos` | Librerías de Python (pypdf, python-docx, openpyxl, python-pptx, pandas, markitdown), pandoc y el MCP markitdown: los agentes leen y crean PDF, Word, Excel y PowerPoint | ~500 MB |
-| `--libreoffice` | Todo lo de `--documentos` más LibreOffice. Solo hace falta para pasar documentos a PDF y recalcular fórmulas de Excel; sin él, el agente entrega el archivo y anota lo que no pudo convertir | ~500 MB + ~800 MB |
+| **agy** (Antigravity) | Código, UI y navegador | Tu cuenta de Google (gratis) |
+| **OpenCode** | Comandos libres, pruebas, documentos e investigación | Gratis con modelos `opencode/*` |
+| **Gemini CLI** | Contexto largo, reemplazo de agy | Gratis con cuenta de Google |
+| **Labcron** | Respaldo cuando los demás se quedan sin cuota | Gratis con keys de proveedores |
+| **Codex** | Tareas complejas, depuración difícil y revisiones delicadas | Tu plan de ChatGPT |
+| **Strata** (`local`) | Pruebas y tareas chicas sin cuota ni internet | Gratis, en tu GPU |
 
-```bash
-bash ~/.claude/skills/orquestar-agentes/instalar.sh --agentes "agy opencode gemini-cli codex"   # elegir agentes
-bash ~/.claude/skills/orquestar-agentes/instalar.sh --documentos                                # sumar documentos
-```
+## Seguridad y control
 
-Se puede correr varias veces (por ejemplo, para sumar una opción después): solo agrega lo que falta y respalda cada
-archivo que toca como `*.bak-orq`.
+- **Nada se publica sin tu aprobación.** Los agentes preparan; tú decides qué sale.
+- **Sin push:** cada agente trabaja en su propia copia con el push bloqueado, y Claude revisa el diff antes de integrar.
+- **Modo lectura:** las revisiones e investigaciones corren en solo lectura real; si algo cambia, el resumen lo marca con alerta.
+- **Tu contraseña no pasa por la IA:** inicias sesión tú en la ventana que abre Claude, con un perfil aparte que se borra al cerrarla.
+- **Keys cifradas:** el router guarda las keys con AES-256-GCM y tus programas solo ven una clave unificada.
 
-Después inicia sesión una vez en cada CLI que instalaste: `gemini`, `codex login`, `agy`. OpenCode con modelos
-`opencode/*` no lo pide.
+## Preguntas frecuentes
 
-### Activar Labcron LLM (cuota gratis que no se acaba)
+<details>
+<summary>¿Es gratis?</summary>
 
-[Labcron LLM](https://github.com/Labcron-x/labcron-llmapi) es un router local que junta los niveles gratis de decenas
-de proveedores (Groq, Cerebras, Google AI Studio, OpenRouter, Mistral, NVIDIA...) y cambia de proveedor cuando uno se
-agota. El instalador ya lo deja corriendo en http://localhost:3001; falta lo que pide cuenta:
+El orquestador y sus skills son gratis. Claude Code requiere tu plan de Claude. El router suma la cuota gratis de los proveedores para los que agregues keys. Codex usa tu plan de ChatGPT; puedes seguir con modelos gratis desde el panel.
+</details>
 
-1. En el panel: crea tu cuenta local y en **Keys** agrega keys gratis de proveedores.
-2. Copia la clave unificada y guárdala: `bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh clave <clave>`
-3. Comprueba: `bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh prueba`
+<details>
+<summary>¿Necesito Claude de pago?</summary>
 
-Al empezar cada sesión, el orquestador arranca el router si está apagado; el panel se abre con el ícono Labcron
-(para que se abra también en cada sesión: `LABCRON_PANEL=1` en tu config personal).
+Sí: Claude Code necesita un plan de Claude (Pro o superior) o una API key de Anthropic. Si se acaba la cuota a mitad de una conversación, **Seguir con Labcron** la continúa con modelos gratis; con API key, **Claude primero** usa Claude mientras haya saldo y luego pasa a gratis.
+</details>
 
-**Llevar tus keys a otra PC:** en el panel, **Keys → Exportar → Cifrado**, pon una contraseña y se descarga
-`super-key.labcron` (cifrado en el navegador con AES-256). En la otra PC: **Keys → Añadir clave → Archivos**, sube el
-archivo, pon la contraseña, **Desbloquear** e **Importar**. Abre el panel por `localhost`, no por la IP de la red.
+<details>
+<summary>¿Qué pasa si se acaba la cuota?</summary>
 
-Guía completa: [guias/labcron-llm.md](guias/labcron-llm.md).
+El router cambia de proveedor cuando uno se agota; si todos llegan a su límite, espera al reinicio de cuota o agrega keys de más proveedores. Para una conversación de Claude, usa **Seguir con Labcron**.
+</details>
 
-### ¿Se acabaron los tokens de Claude? Sigue sin perder la conversación
+<details>
+<summary>¿Funciona sin internet?</summary>
 
-En el panel, sección **Orquestador**: con suscripción, pulsa **Seguir con Labcron** en la conversación que estabas
-haciendo (o escribe `claude-labcron --continue` en la carpeta del proyecto) y sigues con los modelos gratis, con todo el
-historial. Con API key de Anthropic, **Claude primero** lo hace automático: Claude mientras haya saldo, gratis después.
+Para trabajar sin cuota ni conexión están los modelos locales de **Strata**, que corren en tu GPU. El resto de agentes y proveedores necesita internet.
+</details>
 
-## Usar
+<details>
+<summary>¿Qué pasa con mis datos?</summary>
 
-En Claude Code:
+El router es local y para una sola persona: tus keys quedan cifradas en tu PC y las peticiones van directo a los proveedores que activaste. Revisa los términos de cada proveedor, porque algunos niveles gratuitos usan datos para entrenar.
+</details>
 
-```
-/orquestar-agentes <lo que quieres hacer>
-/orquestar-agentes Lee docs/agentes/ESTADO.md y continúa con el siguiente paso.
-```
+<details>
+<summary>¿Funciona en Mac o Linux?</summary>
 
-Con la línea en `CLAUDE.md`, Claude usa la skill aunque no escribas el comando.
+Sí. En Windows usa Git Bash; en macOS y Linux, bash. El instalador gráfico ([`Labcron-Setup.exe`](https://github.com/Labcron-x/orquestador-labcron/releases/latest/download/Labcron-Setup.exe)) y `Instalar-Labcron.cmd` son solo para Windows, pero el resto se instala con `instalar.sh`.
+</details>
 
-## Qué puedes orquestar
+<details>
+<summary>¿Puedo agregar otro agente?</summary>
 
-Pide el resultado en español; Claude decide quién hace cada parte, lanza a los agentes (varios a la vez si se puede),
-revisa lo que entregan y te informa.
+Sí. Crea un adaptador en `agentes/<nombre>.sh` copiando uno existente. El detalle está en [ORQUESTACION.md](ORQUESTACION.md).
+</details>
 
-| Qué | Quién lo hace | Ejemplo |
-|---|---|---|
-| **Programar**: implementar, corregir, refactorizar, escribir pruebas | agy, OpenCode o Labcron, cada uno en su worktree; lo complejo, Codex. Claude valida e integra | `Agrega el login con Google y sus pruebas` |
-| **Revisar código** sin tocar nada (modo lectura) | un agente distinto del que lo escribió, en solo lectura real | `Revisa el último cambio del carrito` |
-| **Probar en el navegador**: flujos, capturas, errores de consola, red, rendimiento, vista móvil | agy u OpenCode con Playwright y Chrome DevTools | `Revisa en móvil que el inicio no tenga errores de consola` |
-| **Trabajar en un sistema con tu usuario** (administradores, portales, formularios con login) | **Claude** con Chrome DevTools: abre una ventana, tú inicias sesión y él llena, guarda y verifica. Los agentes preparan en paralelo lo que no necesita sesión | `Carga en el administrador las carreras de chiclayo.json y verifica` |
-| **Documentos**: Word, Excel, PowerPoint y PDF | OpenCode, Codex u otro agente (requiere `--documentos`) | `Arma un Excel de inscritos por campus y un resumen en Word` |
-| **Investigar y consultar** sin repo | OpenCode (Context7), Gemini CLI (búsqueda de Google) o Labcron | `Compara tres pasarelas de pago para Perú` |
-| **Imágenes**: ilustraciones, fondos, maquetas | agy | `Genera 3 fondos sin personas para la portada` |
-| **Marketing: preparar piezas** (posts, anuncios, textos por red, UTM) | agy (imágenes), OpenCode u otro (textos); skills `disenar-posts`, `disenar-videos`, `crear-noticias` | `Prepara 3 anuncios de admisión para Instagram con su UTM` |
-| **Marketing: publicar y crear campañas** en Meta, Google Ads o TikTok | **Claude**, solo con tu aprobación; las campañas se crean pausadas y las activas tú | `Crea pausada la campaña de admisión en Meta` |
-| **Métricas y reportes** | Claude trae los datos; los agentes los analizan y arman el Excel o PDF | `Arma el reporte semanal de Meta y Google Ads` |
-| **Muchas tareas a la vez** | varios agentes en segundo plano; Claude espera sin gastar tokens y los integra uno por uno | `Haz las tareas 1 a 5 del plan en paralelo` |
+<details>
+<summary>¿Tengo que saber programar para instalarlo?</summary>
 
-- **Tu contraseña nunca pasa por la IA:** inicias sesión tú en la ventana que abre Claude (perfil aparte que se borra al
-  cerrarla). Los agentes no pueden: trabajan en segundo plano con navegadores aislados.
-- **Publicar y gastar es solo con tu aprobación.** Los agentes nunca publican (sus reglas lo bloquean). Los tokens de
-  las plataformas van en tu config o fuera del repo, nunca en un prompt ni en git.
+No. En Windows basta con descargar [`Labcron-Setup.exe`](https://github.com/Labcron-x/orquestador-labcron/releases/latest/download/Labcron-Setup.exe) y abrirlo con doble clic; el instalador muestra qué falta en cada paso.
+</details>
 
-## Modo lectura y seguridad
+## Documentación avanzada
 
-- Las tareas de revisión e investigación (`REV-*`, `INV-*` o `**Modo:** lectura`) arrancan en **solo lectura real**:
-  modo `plan` en agy, OpenCode y Gemini; sandbox `read-only` en Codex. Si el worktree cambia igual, el
-  resumen marca `ALERTA: modo lectura violado`.
-- Cada agente trabaja en su worktree con el **push bloqueado**; Claude revisa el diff antes de integrar.
-- Cada prompt lleva la marca `[orq-claude <repo>/<ID>]`: el vigilante solo detiene procesos de este orquestador y puede
-  convivir con [orquestar-codex](https://github.com/Labcron-x/orquestar-codex) en la misma PC.
+- **Comandos:** entrada única `orq.sh` para iniciar sesión, lanzar, integrar y consultar. Tabla completa en [ORQUESTACION.md](ORQUESTACION.md).
+- **Personalizar:** qué agente hace cada función, modelos y permisos en `~/.config/orquestar-agentes/config`. Detalle en [ORQUESTACION.md](ORQUESTACION.md).
+- **Estructura:** `SKILL.md`, `ORQUESTACION.md`, `agentes/`, `scripts/`, `plantillas/`, `guias/` y `skills/`. Detalle en [ORQUESTACION.md](ORQUESTACION.md).
+- **Consumo (telemetría):** tokens, costos y tiempos por agente con `scripts/consumo.sh`. Detalle en [ORQUESTACION.md](ORQUESTACION.md).
+- **Ahorro de tokens:** arranque en una llamada, contexto corto y conectores apagados. Detalle en [ORQUESTACION.md](ORQUESTACION.md).
 
-## Consumo (telemetría)
+Guías y repos:
 
-Cada vez que un agente trabaja (tarea, reintento o consulta) se anota cuántos tokens gastó, con qué modelo, si falló y
-cuánto tardó. Para verlo, pregúntale a Claude "¿cuánto llevo consumido?" o corre:
+- [ORQUESTACION.md](ORQUESTACION.md) — referencia de agentes, modelos, scripts y tipos de tarea.
+- [guias/labcron-llm.md](guias/labcron-llm.md) — guía completa del router.
+- [skills/README.md](skills/README.md) — las skills de marketing del equipo.
+- [Repositorio del router](https://github.com/Labcron-x/labcron-llmapi) — instalación, API y mantenimiento.
 
-```bash
-bash ~/.claude/skills/orquestar-agentes/scripts/consumo.sh [días|todo]   # 7 días por defecto
-```
+## Créditos y licencia
 
-```
-Agentes
-Agente    Modelo               Ejec.  Fallos (codigo≠0)  Entrada   Caché  Salida  Razon.  Costo US$  Tiempo (min)
-opencode  opencode/big-pickle      2                  0   312.5k  252.4k     824     224     0.0000           1.8
-```
+El orquestador se basa en `claude-orquestador`. El modo lectura, el consumo y el trabajo en segundo plano vienen de [orquestar-codex](https://github.com/Labcron-x/orquestar-codex), inspirados en parte en [delegate-skills](https://github.com/amElnagdy/delegate-skills) (MIT, Ahmed Mohammed).
 
-| Columna | Qué es |
-|---|---|
-| Ejec. / Fallos | Veces que se usó ese agente y modelo, y cuántas terminaron con error o detenidas por el vigilante |
-| Entrada / Caché | Tokens que leyó el modelo; Caché es la parte que salió de caché |
-| Salida / Razon. | Tokens que escribió y de razonamiento interno |
-| Costo US$ | Solo si el CLI lo informa (OpenCode sí). `—` = no lo informa; no se estiman precios |
 
-También muestra las sesiones de Codex de la PC y su límite de ChatGPT. El registro queda en
-`~/.local/share/orquestar-agentes/consumo.jsonl` (`ORQ_CONSUMO="off"` en tu config lo apaga).
+### Contribuir
 
-## Comandos
-
-Claude los corre solo; tú también puedes. Entrada única: `bash ~/.claude/skills/orquestar-agentes/scripts/orq.sh <comando>`.
-
-| Comando | Qué hace |
-|---|---|
-| `inicio` | Arranque de sesión en una llamada (actualizar, agentes y siguiente paso del repo) |
-| `agentes` | Agentes instalados, modelos y fortalezas |
-| `lanzar` / `reintentar` / `resumen` | Ciclo de una tarea en su worktree |
-| `fondo` / `esperar-fondo` | Lo mismo en un proceso independiente, y esperar sin gastar tokens |
-| `integrar` / `limpiar` / `guardar` | Merge de la rama del agente, limpieza y commit de `docs/agentes` |
-| `consultar` | Pregunta suelta sin repo |
-| `consumo` | Telemetría de tokens |
-| `labcron-llm` | Router Labcron LLM: instalar, iniciar, detener, panel, clave, prueba, actualizar |
-| `claude-labcron` | Claude Code con los modelos del router (`--continue` sigue la última conversación) |
-| `esperar` / `esperar-gh` | Esperas con plazo (CI, deploy) |
-| `verificar` | Verificación local de la skill |
-
-## Personalizar
-
-Tu config personal está en `~/.config/orquestar-agentes/config` (ver `config.ejemplo`). Ahí defines **qué agente**
-hace cada función, **los modelos** por defecto y la escala para subir de modelo, **los permisos** (cuánto pueden hacer
-los agentes sin preguntar; el push queda bloqueado siempre), el modo por defecto y el registro de consumo.
-
-Para sumar otro agente, crea `agentes/<nombre>.sh` (ORQUESTACION.md § 1).
-
-## Más skills del equipo
-
-El repo también trae otras skills, en `skills/`, que siguen la misma lógica (Claude decide y valida, los agentes
-trabajan). `instalar.sh` las copia a `~/.claude/skills/`. Detalle: [skills/README.md](skills/README.md).
-
-| Skill | Para qué |
-|---|---|
-| `disenar-posts` | Posts y anuncios para Facebook e Instagram, del pin de Pinterest a Figma y al PNG con caption |
-| `disenar-videos` | Videos verticales (TikTok, Reels, Stories) con guion, Figma Motion y ffmpeg |
-| `crear-noticias` | Noticias verificadas con SEO para la web y redes |
-
-Para crear otra: `bash scripts/nueva-skill.sh <nombre> "<cuándo usarla>"` y luego `bash scripts/instalar-skills.sh`.
-
-## Estructura
-
-| Ruta | Qué es |
-|---|---|
-| `SKILL.md` | Lo que lee Claude |
-| `ORQUESTACION.md` | Referencia: agentes, modelos, scripts, tipos de tarea, documentos, problemas |
-| `agentes/*.sh` | Un adaptador por CLI (`agy`, `opencode`, `gemini-cli`, `codex`, `labcron`) |
-| `agentes/solo-lectura.txt` | Instrucción de solo lectura para los CLI sin modo plan |
-| `scripts/` | `orq`, lanzar, fondo, esperar, resumen, integrar, consumo, labcron-llm, configuración, verificación y pruebas |
-| `plantillas/` | `AGENTS.md`, `ESTADO.md`, tarea y esqueleto de skill |
-| `guias/` | Documentos, skills externas y Labcron LLM |
-| `skills/<nombre>/` | Otras skills del equipo |
-
-## Créditos
-
-Basado en `claude-orquestador`. El modo lectura, el consumo y el trabajo en segundo plano vienen de
-[orquestar-codex](https://github.com/Labcron-x/orquestar-codex), inspirados en parte en
-[delegate-skills](https://github.com/amElnagdy/delegate-skills) (MIT, Ahmed Mohammed).
-
-## Ahorro de tokens
-
-- Cada llamada de Claude reenvía todo su contexto (instrucciones, herramientas y conectores), decenas de miles de
-  tokens, casi todos de caché. Reducir las llamadas baja el gasto. Por eso el arranque se hace en una sola con `inicio.sh`.
-- Invoca la skill con `/orquestar-agentes <qué hacer>`. Sin tarea, Claude solo resume el arranque y pregunta qué hacer.
-- Cada conector de claude.ai o MCP activo (Figma, Gmail, Drive...) suma sus herramientas a cada llamada. En Claude Code,
-  usa `/mcp` para desactivar los que no uses en esa sesión y `/context` para ver qué ocupa el contexto.
-- Mantén corto el "Siguiente paso" de `ESTADO.md` y borra lo hecho para que `inicio.sh` pueda mostrarlo entero en cada
-  arranque.
-- `orq consumo` muestra el gasto de los agentes. El panel ya no se abre en cada arranque (`LABCRON_PANEL=1` lo
-  vuelve a abrir); eso solo cambia las ventanas que se abren, sin afectar al consumo de tokens.
-
-## Contribuir
-
-Todo cambio entra por PR a `main` y lo valida el CI en GitHub Actions (secretos, scripts, pruebas y estructura). Ver
-[CONTRIBUIR.md](CONTRIBUIR.md).
+Todo cambio entra por PR a `main` y lo valida el CI en GitHub Actions (secretos, scripts, pruebas y estructura). Ver [CONTRIBUIR.md](CONTRIBUIR.md).
