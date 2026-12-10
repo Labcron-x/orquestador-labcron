@@ -87,6 +87,31 @@ llamacpp_modelos() {  # <local/auto|llamacpp/id|listar>
     } catch { process.exitCode = 1; }' "$1" "$HOME/.labcron/motor-local/modelo-elegido" <<< "$catalogo"
 }
 
+llamacpp_contexto() {  # <id>
+  local respuesta contexto
+  if respuesta=$(llamacpp_get props -G --data-urlencode "model=$1") && contexto=$(node -e '
+    try {
+      const n = JSON.parse(require("fs").readFileSync(0, "utf8")).default_generation_settings?.n_ctx;
+      if (Number.isSafeInteger(n) && n > 0) console.log(n);
+      else process.exitCode = 1;
+    } catch { process.exitCode = 1; }' <<< "$respuesta"); then
+    printf '%s\n' "$contexto"
+    return 0
+  fi
+  respuesta=$(llamacpp_get models) || return 1
+  node -e '
+    try {
+      const {data} = JSON.parse(require("fs").readFileSync(0, "utf8"));
+      const args = data.find(m => m?.id === process.argv[1])?.status?.args;
+      if (!Array.isArray(args)) process.exit(1);
+      const i = args.findIndex(arg => arg === "--ctx-size" || arg === "-c");
+      const valor = i >= 0 ? args[i + 1] : undefined;
+      const n = typeof valor === "string" && /^\d+$/.test(valor) ? Number(valor) : NaN;
+      if (Number.isSafeInteger(n) && n > 0) console.log(n);
+      else process.exitCode = 1;
+    } catch { process.exitCode = 1; }' -- "$1" <<< "$respuesta"
+}
+
 strata_vivo() {  # Con url y key del vigilante.
   local metricas anterior=$STRATA_AVANCE
   STRATA_AVANCE=""
@@ -174,16 +199,12 @@ local_listo() {  # <modelo pedido>
       return 7
     fi
     [ -n "$servido" ] || { echo "llama.cpp no tiene un modelo disponible para $pedido. Instálalo en Labcron → Arranque › Modelo local."; return 7; }
-    contexto=$(llamacpp_get props -G --data-urlencode "model=$servido" | node -e '
-      try {
-        const n = JSON.parse(require("fs").readFileSync(0, "utf8")).default_generation_settings?.n_ctx;
-        if (Number.isSafeInteger(n) && n > 0) console.log(n);
-      } catch {}') || contexto=""
+    if ! contexto=$(llamacpp_contexto "$servido"); then
+      echo "No pude leer el contexto de llama.cpp para $servido. Revisa Labcron → Modelos Locales › llama.cpp."
+      return 7
+    fi
     [ "$contexto_min" -ge 0 ] 2>/dev/null || contexto_min=32768
-    if [ -z "$contexto" ]; then
-      contexto=8192
-      echo "AVISO: contexto de llama.cpp: $contexto tokens. OpenCode puede no caber." >&2
-    elif [ "$contexto" -lt "$contexto_min" ]; then
+    if [ "$contexto" -lt "$contexto_min" ]; then
       echo "llama.cpp tiene $contexto tokens de contexto; el agente local necesita al menos $contexto_min. Súbelo en Labcron → Modelos Locales › llama.cpp › Contexto." >&2
       return 7
     fi
