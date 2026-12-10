@@ -15,7 +15,7 @@ Además, el **Labcron Router LLM** suma la cuota gratis de decenas de proveedore
 
 [![Descargar para Windows](https://img.shields.io/badge/⬇_Descargar_para_Windows-Labcron--Setup.exe-16a34a?style=for-the-badge&logo=windows)](https://github.com/Labcron-x/orquestador-labcron/releases/latest/download/Labcron-Setup.exe)
 
-[**Instalar**](#instalación) · [Qué incluye](#qué-incluye-todo-en-uno) · [Orquestadores](#orquestadores) · [Skills](#skills) · [Strata](#strata) · [REA](#rea) · [Cómo funciona](#cómo-funciona) · [English](README.en.md)
+[**Instalar**](#instalación) · [Qué incluye](#qué-incluye-todo-en-uno) · [Orquestadores](#orquestadores) · [Skills](#skills) · [Modelo local](#strata) · [REA](#rea) · [Cómo funciona](#cómo-funciona) · [English](README.en.md)
 
 </div>
 
@@ -46,7 +46,7 @@ Labcron los resuelve: **Claude piensa, reparte y valida**, las tareas se hacen e
 | Claude como jefe que divide, reparte y valida. | Más de 1.000 millones de tokens gratis al mes, y crece con cada key de tu equipo. |
 | Varias IAs en paralelo, cada una en su copia. | 46 proveedores y 438 modelos gratuitos. |
 | Resultado completo, no piezas sueltas. | Un solo `/v1` compatible con OpenAI, con tus keys cifradas. |
-| 🧠 **Modelos locales (Strata)** | 🎨 **Skills de marketing** |
+| 🧠 **Modelos locales (Strata o llama.cpp)** | 🎨 **Skills de marketing** |
 | Corre modelos en tu GPU, sin cuota ni internet. | Posts y anuncios para Facebook e Instagram. |
 | Ideal para pruebas y tareas chicas. | Videos verticales para TikTok, Reels y Stories. |
 | Se enciende desde el panel cuando lo necesitas. | Noticias verificadas con SEO para tu web y redes. |
@@ -93,22 +93,18 @@ Ejemplo: `/orquestar-agentes Prepara 3 anuncios para Instagram de mi tienda con 
 
 
 <a id="strata"></a>
-## 🧠 Modelos locales con Strata
+## 🧠 Modelos locales con Strata o llama.cpp
 
-IA en tu propia GPU: sin cuota, sin internet y privado. **Qwen4-35B-A3B (35B, MoE) trabaja como un agente más del equipo que orquesta Claude** (el agente `local`).
+El agente `local` usa el motor que tengas encendido en Labcron. Puedes usar **Qwen4-35B-A3B (35B, MoE)** con Strata o un modelo GGUF instalado con llama.cpp. Las peticiones se procesan en tu PC, sin cuota ni conexión.
 
-- **Corre Qwen4-35B-A3B (35B, MoE) en tarjetas gráficas desde 6 GB**: paquete **Compact, Balanced o Ultra** y el panel marca el recomendado para tu PC y si cabe.
-- **Sin cuota ni conexión:** los modelos corren en tu PC; la primera descarga es de 23 a 40 GB (solo la primera vez).
-- **Privado:** lo que pides se queda en tu equipo.
-- **Se instala sin permisos de administrador**, elige solo un disco con espacio y se enciende desde el panel (Modelos locales), con botón de encendido y **Monitor de Strata** para verlo trabajar.
-- **El orquestador lo usa como agente `local`** para tareas chicas y pruebas, directo desde tu tarjeta gráfica (sin router). Honesto: más lento que la nube y atiende una tarea a la vez.
-- **Solo Windows x64** (por ahora).
+- **Strata** ofrece los paquetes **Compact, Balanced y Ultra** para tarjetas gráficas desde 6 GB. El panel marca el recomendado y si cabe. La primera descarga es de 23 a 40 GB y el **Monitor de Strata** muestra el avance. Strata se instala sin permisos de administrador en Windows x64.
+- **llama.cpp** usa en modo automático el modelo GGUF que elijas en Labcron, si está instalado. Luego prueba con el modelo cargado o con el primero disponible del catálogo. Omite las descargas y los modelos incompletos.
 
 Ejemplo: `/orquestar-agentes resume este README` (con el agente `local` activo en la prioridad del orquestador).
 
 **Cómo activarlo**
-1. Abre el panel en **Modelos locales** y descarga/enciende Strata (elige paquete; la primera descarga es de 23 a 40 GB).
-2. En **Orquestador → Prioridad de agentes** activa el agente `local` y elige el razonamiento (Bajo recomendado).
+1. Abre **Labcron → Arranque › Modelo local** e instala y enciende Strata o llama.cpp.
+2. En **Orquestador → Prioridad de agentes** activa **Modelo local** y elige el razonamiento (Bajo recomendado).
 3. Pide una tarea chica; si necesitas velocidad o tareas grandes, usa los agentes de la nube.
 
 <a id="rea"></a>
@@ -137,14 +133,14 @@ Ejemplo: `/orquestar-agentes analiza el .asar de mi app y dime qué hace su proc
 flowchart LR
     A[Tú pides el resultado] --> B[Claude divide y reparte]
     B --> C[Agentes en paralelo<br/>agy, OpenCode, Codex...]
-    C --> D[Modelos de:<br/>Labcron Router LLM · 46 proveedores gratis<br/>Strata · tu GPU<br/>tu plan · Google/ChatGPT]
+    C --> D[Modelos de:<br/>Labcron Router LLM · 46 proveedores gratis<br/>Strata o llama.cpp · tu GPU<br/>tu plan · Google/ChatGPT]
     D --> E[Claude revisa e integra]
     E --> F[Resultado terminado]
 ```
 
 1. **Pides el resultado** en español, con `/orquestar-agentes`.
 2. **Claude divide** el trabajo en tareas y elige el agente para cada una.
-3. **Las IAs trabajan en paralelo**, cada una en su copia, con su propio plan, el Labcron Router LLM o Strata.
+3. **Las IAs trabajan en paralelo**, cada una en su copia, con su propio plan, el Labcron Router LLM o el modelo local (Strata o llama.cpp).
 4. **Claude revisa e integra** lo que entregan y te avisa cuando está listo.
 
 <!-- CAPTURA: docs/img/orquestador-en-accion.png -->
@@ -242,7 +238,7 @@ Pídelo en español dentro de Claude Code:
 | **Gemini CLI** | Contexto largo, reemplazo de agy | Gratis con cuenta de Google |
 | **Labcron** | Respaldo cuando los demás se quedan sin cuota | Gratis con keys de proveedores |
 | **Codex** | Tareas complejas, depuración difícil y revisiones delicadas | Tu plan de ChatGPT |
-| **Strata** (`local`) | Pruebas y tareas chicas sin cuota ni internet | Gratis, en tu GPU |
+| **Modelo local** (`local`) | Pruebas y tareas chicas sin cuota ni internet | Strata o llama.cpp en tu GPU |
 
 ## Seguridad y control
 
@@ -275,7 +271,7 @@ El router cambia de proveedor cuando uno se agota; si todos llegan a su límite,
 <details>
 <summary>¿Funciona sin internet?</summary>
 
-Para trabajar sin cuota ni conexión están los modelos locales de **Strata**, que corren en tu GPU. El resto de agentes y proveedores necesita internet.
+Para trabajar sin cuota ni conexión están los modelos locales de **Strata o llama.cpp**, que corren en tu GPU. El resto de agentes y proveedores necesita internet.
 </details>
 
 <details>

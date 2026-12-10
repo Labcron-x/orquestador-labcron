@@ -1,17 +1,19 @@
-# Modelo local de Strata (Qwen4-35B-A3B en la GPU de esta PC), directo y SIN el enrutado de Labcron LLM.
-# Strata lo instala y enciende Labcron (panel → Modelos locales). Se maneja con OpenCode usando el proveedor
-# "strata" (lo agrega configurar-agentes.js). Sin cuota ni internet, pero lento (~10 t/s) y de a una petición.
-# Clave y puerto: STRATA_KEY / STRATA_URL del config personal; si faltan, los del último arranque de Strata
-# (%LOCALAPPDATA%\Strata\launch\*.json). strata/auto = el paquete que Strata tenga encendido.
+# OpenCode usa el modelo local (Strata o llama.cpp) de Labcron → Arranque › Modelo local.
+# Strata toma la clave y el puerto del config personal o del último arranque (%LOCALAPPDATA%\Strata\launch).
+# llama.cpp toma la clave de LLAMACPP_KEY o de ~/.labcron/motor-local/api-key.
+# Con local/auto, llama.cpp prioriza el ID que Labcron guarda en ~/.labcron/motor-local/modelo-elegido.
+# El archivo contiene una línea <org>/<repo>:<CUANT>.
 BIN=$(command -v opencode)
-MODELO_DEF=${LOCAL_MODELO:-strata/auto}
-ESCALA=${LOCAL_ESCALA:-"strata/auto"}
-INSTALAR="npm i -g opencode-ai; luego en el panel de Labcron: Modelos locales → Strata → instalar y encender"
-LOGIN="no pide login: la clave la toma de Strata (o de STRATA_KEY en el config personal)"
-FUERTE="modelo local en tu GPU (Strata), sin router, cuota ni internet; lento y de a una tarea: cosas chicas y pruebas"
+MODELO_DEF=${LOCAL_MODELO:-local/auto}
+ESCALA=${LOCAL_ESCALA:-local/auto}
+INSTALAR="npm i -g opencode-ai. Luego enciende el modelo local (Strata o llama.cpp) en Labcron → Arranque › Modelo local"
+LOGIN="sin login: usa la clave local de Strata o llama.cpp"
+FUERTE="modelo local (Strata o llama.cpp) en tu GPU, sin cuota ni internet, para tareas chicas y pruebas"
 VIGILAR_CUOTA=0
 VIGILAR_MAX_MIN=${LOCAL_VIGILAR_MAX_MIN:-120}
 STRATA_AVANCE=""
+LLAMACPP_AVANCE=""
+MODELO_LOCAL=""
 
 # Lee port y api_key del arranque más reciente de Strata (sin imprimir la clave).
 strata_arranque() {  # <campo>
@@ -34,10 +36,60 @@ strata_conexion() {  # Completa url y key en la función que llama.
   key=${STRATA_KEY:-}; [ -n "$key" ] || key=$(strata_arranque api_key) || key=""
 }
 
-agente_vivo() {
-  local url key metricas anterior=$STRATA_AVANCE
+strata_modelo() {
+  local catalogo
+  [ -n "$key" ] || return 1
+  catalogo=$(curl -fsS -m 3 -H "Authorization: Bearer $key" "$url/v1/models" 2>/dev/null) || return 1
+  node -e 'try {
+    const id = JSON.parse(require("fs").readFileSync(0, "utf8")).data?.[0]?.id;
+    if (typeof id === "string" && id) console.log(id);
+    else process.exitCode = 1;
+  } catch { process.exitCode = 1; }' <<< "$catalogo"
+}
+
+llamacpp_conexion() {  # Completa url y key en la función que llama.
+  local archivo="$HOME/.labcron/motor-local/api-key"
+  url=${LLAMACPP_URL:-http://127.0.0.1:${LABCRON_MOTOR_LOCAL_PUERTO:-3011}}
+  url=${url%/}; url=${url%/v1}
+  key=${LLAMACPP_KEY:-}
+  if [ -z "$key" ] && [ -r "$archivo" ]; then
+    key=$(< "$archivo"); key=${key%$'\r'}
+  fi
+}
+
+llamacpp_get() {  # <ruta> [opciones de curl]
+  curl -q -fsS -m 3 -H "${key:+Authorization: Bearer $key}" "$url/$1" "${@:2}" 2>/dev/null
+}
+
+llamacpp_modelos() {  # <local/auto|llamacpp/id|listar>
+  local catalogo
+  catalogo=$(llamacpp_get models) || return 1
+  node -e '
+    try {
+      const fs = require("fs");
+      const [pedido, archivo] = process.argv.slice(1);
+      const {data} = JSON.parse(fs.readFileSync(0, "utf8"));
+      const modelos = data.filter(m => typeof m?.id === "string" && m.id && m.status?.value !== "downloading");
+      const instalados = modelos.filter(m => m.status?.value !== "incomplete");
+      const cargado = instalados.find(m => m.status?.value === "loaded");
+      if (pedido === "listar") {
+        for (const m of instalados) console.log(`llamacpp/${m.id}`);
+        console.log(cargado ? `Encendido ahora: llama.cpp · llamacpp/${cargado.id}` : "Encendido ahora: llama.cpp (sin modelo cargado)");
+      } else if (pedido === "local/auto") {
+        let elegido = "";
+        try { elegido = fs.readFileSync(archivo, "utf8").replace(/\r/g, "").trim(); } catch {}
+        const modelo = instalados.find(m => m.id === elegido) ?? cargado ?? instalados[0];
+        if (modelo) console.log(modelo.id);
+      } else {
+        const modelo = modelos.find(m => `llamacpp/${m.id}` === pedido);
+        if (modelo) console.log(modelo.id);
+      }
+    } catch { process.exitCode = 1; }' "$1" "$HOME/.labcron/motor-local/modelo-elegido" <<< "$catalogo"
+}
+
+strata_vivo() {  # Con url y key del vigilante.
+  local metricas anterior=$STRATA_AVANCE
   STRATA_AVANCE=""
-  strata_conexion
   if [ -n "$key" ] && metricas=$(curl -fsS -m 5 -H "Authorization: Bearer $key" "$url/metrics" 2>/dev/null); then
     STRATA_AVANCE=$(node -e '
       try {
@@ -50,37 +102,119 @@ agente_vivo() {
   [ -n "$STRATA_AVANCE" ] && [ "$STRATA_AVANCE" != "$anterior" ]
 }
 
-# Antes de lanzar: Strata encendido, clave aceptada y el modelo pedido es el que está cargado.
-# Deja listo MODELO_LOCAL (strata/<id>) para OpenCode.
+llamacpp_vivo() {  # Con url y key del vigilante.
+  local modelo=$1 slots avance anterior=$LLAMACPP_AVANCE
+  slots=$(llamacpp_get slots -G --data-urlencode "model=$modelo" --data-urlencode autoload=false) || return 1
+  avance=$(node -e '
+    try {
+      const slots = JSON.parse(require("fs").readFileSync(0, "utf8"));
+      const avance = slots.flatMap(s => {
+        if (s?.is_processing !== true) return [];
+        const generados = Array.isArray(s.next_token)
+          ? s.next_token.find(p => Array.isArray(p) && p[0] === "n_decoded")?.[1] : s.next_token?.n_decoded;
+        const tokens = [s.n_prompt_tokens_processed, generados].map(n => Number.isSafeInteger(n) && n > 0 ? n : 0);
+        return tokens.some(Boolean) ? [[s.id, s.id_task, ...tokens]] : [];
+      });
+      if (avance.length) console.log(JSON.stringify([process.argv[1], avance]));
+    } catch { process.exitCode = 1; }' "$modelo" <<< "$slots") || return 1
+  LLAMACPP_AVANCE=$avance
+  [ -n "$LLAMACPP_AVANCE" ] && [ "$LLAMACPP_AVANCE" != "$anterior" ]
+}
+
+agente_vivo() {
+  # El lanzamiento corre en segundo plano. El vigilante usa el pedido del orquestador.
+  local pedido=${MODELO_LOCAL:-${MODELO:-$MODELO_DEF}} url key servido
+  case $pedido in
+    strata/*) strata_conexion; strata_vivo; return $? ;;
+    local/auto)
+      strata_conexion
+      if strata_modelo >/dev/null; then strata_vivo; return $?; fi
+      llamacpp_conexion
+      servido=$(llamacpp_modelos local/auto) || return 1 ;;
+    llamacpp/*) llamacpp_conexion; servido=${pedido#llamacpp/} ;;
+    *) return 1 ;;
+  esac
+  [ -n "$servido" ] && llamacpp_vivo "$servido"
+}
+
+# Resuelve motor y modelo y prepara el proveedor de OpenCode.
 local_listo() {  # <modelo pedido>
-  local url key servido
-  strata_conexion
-  [ -n "$key" ] || { echo "No encuentro la clave de Strata. ¿Lo encendiste alguna vez desde Labcron → Modelos locales? (o pon STRATA_KEY en el config personal)"; return 7; }
-  servido=$(curl -fsS -m 8 -H "Authorization: Bearer $key" "$url/v1/models" 2>/dev/null \
-    | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const m=(JSON.parse(s).data||[])[0];if(m&&m.id)console.log(m.id)}catch{}})')
-  [ -n "$servido" ] || { echo "Strata no responde en $url (o rechaza la clave). Enciéndelo en Labcron → Modelos locales."; return 7; }
-  local pedido=${1:-strata/auto}; pedido=${pedido#strata/}
-  if [ "$pedido" != auto ] && [ "$pedido" != "$servido" ]; then
-    echo "Strata tiene encendido $servido, no $pedido. Cambia el paquete en Labcron → Modelos locales o usa strata/auto."; return 7
+  local pedido=${1:-$MODELO_DEF} url key servido="" motor=strata contexto=""
+  local contexto_min=${LOCAL_CONTEXTO_MIN:-32768}
+  MODELO_LOCAL=""
+  case $pedido in
+    local/auto|strata/*)
+      strata_conexion
+      servido=$(strata_modelo) || servido=""
+      if [[ "$pedido" = strata/* ]]; then
+        [ -n "$servido" ] || { echo "Strata no responde o falta su clave. Enciéndelo en Labcron → Arranque › Modelo local."; return 7; }
+        if [ "$pedido" != strata/auto ] && [ "$pedido" != "strata/$servido" ]; then
+          echo "Strata tiene encendido strata/$servido. Elige $pedido en Labcron → Arranque › Modelo local o usa strata/auto."
+          return 7
+        fi
+      fi ;;
+    llamacpp/*) ;;
+    *) echo "Modelo local inválido. Usa local/auto, strata/<paquete> o llamacpp/<org>/<repo>:<CUANT>."; return 7 ;;
+  esac
+  if [ -n "$servido" ]; then
+    export STRATA_KEY=$key STRATA_BASE_URL="$url/v1"
+  else
+    motor=llamacpp
+    llamacpp_conexion
+    if ! llamacpp_get health >/dev/null; then
+      if [ "$pedido" = local/auto ]; then
+        echo "Enciende Strata o llama.cpp en Labcron → Arranque › Modelo local."
+      else
+        echo "llama.cpp no responde. Enciéndelo en Labcron → Arranque › Modelo local."
+      fi
+      return 7
+    fi
+    if ! servido=$(llamacpp_modelos "$pedido"); then
+      echo "No pude listar los modelos de llama.cpp. Revisa el motor y su clave en Labcron → Arranque › Modelo local."
+      return 7
+    fi
+    [ -n "$servido" ] || { echo "llama.cpp no tiene un modelo disponible para $pedido. Instálalo en Labcron → Arranque › Modelo local."; return 7; }
+    contexto=$(llamacpp_get props -G --data-urlencode "model=$servido" | node -e '
+      try {
+        const n = JSON.parse(require("fs").readFileSync(0, "utf8")).default_generation_settings?.n_ctx;
+        if (Number.isSafeInteger(n) && n > 0) console.log(n);
+      } catch {}') || contexto=""
+    [ "$contexto_min" -ge 0 ] 2>/dev/null || contexto_min=32768
+    if [ -z "$contexto" ]; then
+      contexto=8192
+      echo "AVISO: contexto de llama.cpp: $contexto tokens. OpenCode puede no caber." >&2
+    elif [ "$contexto" -lt "$contexto_min" ]; then
+      echo "llama.cpp tiene $contexto tokens de contexto; el agente local necesita al menos $contexto_min. Súbelo en Labcron → Modelos Locales › llama.cpp › Contexto." >&2
+      return 7
+    fi
+    export LLAMACPP_KEY=$key LLAMACPP_BASE_URL="$url/v1"
   fi
-  export STRATA_KEY=$key STRATA_BASE_URL="$url/v1"
-  MODELO_LOCAL="strata/$servido"
-  # Sin MCP: sus herramientas suman ~15k tokens que Strata relee a ~80 t/s (≈3 min más por llamada). LOCAL_MCP=1 los deja.
-  # Con low, un paso chico medido tardó 5 min. Con high, el modelo llegó a pensar miles de tokens.
-  # LOCAL_RAZONAMIENTO=off|low|high|xhigh (por defecto low) viaja como reasoning_effort en cada llamada.
+  # Sin MCP por defecto para ahorrar contexto. LOCAL_MCP=1 conserva sus herramientas.
   OPENCODE_CONFIG_CONTENT=$(node -e '
-    const [modelo, esfuerzo, mcp] = process.argv.slice(1);
-    // Muestreo que recomienda la ficha de Qwen4-35B-A3B en Strata, sin y con razonamiento.
-    const muestreo = esfuerzo === "off"
-      ? { temperature: 0.7, top_p: 0.8, top_k: 20, presence_penalty: 1.5 }
-      : { temperature: 1.0, top_p: 0.95, top_k: 20, presence_penalty: 0 };
-    const c = { provider: { strata: { models: { [modelo]: { options: { reasoningEffort: esfuerzo, ...muestreo } } } } } };
+    const [motor, modelo, esfuerzo, mcp, contexto] = process.argv.slice(1);
+    const opciones = { reasoningEffort: esfuerzo };
+    const proveedor = { models: { [modelo]: { options: opciones } } };
+    if (motor === "strata") {
+      // Muestreo recomendado para Qwen4-35B-A3B en Strata.
+      Object.assign(opciones, esfuerzo === "off"
+        ? { temperature: 0.7, top_p: 0.8, top_k: 20, presence_penalty: 1.5 }
+        : { temperature: 1.0, top_p: 0.95, top_k: 20, presence_penalty: 0 });
+    } else {
+      const context = Number(contexto);
+      proveedor.npm = "@ai-sdk/openai-compatible";
+      proveedor.name = "llama.cpp (local)";
+      proveedor.options = { baseURL: "{env:LLAMACPP_BASE_URL}", apiKey: "{env:LLAMACPP_KEY}" };
+      // Reserva para la respuesta la misma proporción de contexto que usa Strata.
+      Object.assign(proveedor.models[modelo], { name: modelo, tool_call: true,
+        limit: { context, output: Math.max(1, Math.floor(context / 4)) } });
+    }
+    const c = { provider: { [motor]: proveedor } };
     if (mcp !== "1") c.mcp = Object.fromEntries(["playwright", "markitdown", "context7", "chrome-devtools"].map(n => [n, { enabled: false }]));
-    console.log(JSON.stringify(c));' "$servido" "${LOCAL_RAZONAMIENTO:-low}" "${LOCAL_MCP:-0}") || return 7
+    console.log(JSON.stringify(c));' "$motor" "$servido" "${LOCAL_RAZONAMIENTO:-low}" "${LOCAL_MCP:-0}" "$contexto") || return 7
+  MODELO_LOCAL="$motor/$servido"
   export OPENCODE_CONFIG_CONTENT
 }
 
-# OpenCode lee {env:STRATA_KEY} y {env:STRATA_BASE_URL} (el config personal no exporta variables).
 agente_lanzar() {
   local_listo "$2" || return $?
   local tipo=build flags=()
@@ -94,6 +228,18 @@ agente_reintentar() {
   opencode run "${flags[@]}" --agent "$tipo" -m "$MODELO_LOCAL" ${3:+-s "$3"} --format json "$1" < /dev/null
 }
 agente_modelos() {
+  local url key servido
+  echo "local/auto (el motor encendido)"
   echo "strata/auto (el paquete encendido)  strata/qwen4-35b-a3b-compact  strata/qwen4-35b-a3b-balanced  strata/qwen4-35b-a3b-ultra"
-  local_listo strata/auto && echo "Encendido ahora: $MODELO_LOCAL"
+  strata_conexion
+  if servido=$(strata_modelo); then echo "Encendido ahora: Strata · strata/$servido"; fi
+  llamacpp_conexion
+  if llamacpp_get health >/dev/null; then
+    if llamacpp_modelos listar; then return 0; fi
+    echo "llama.cpp está encendido. Revisa el motor y su clave en Labcron → Arranque › Modelo local para listar sus modelos."
+    return 7
+  fi
+  [ -n "$servido" ] && return 0
+  echo "Enciende Strata o llama.cpp en Labcron → Arranque › Modelo local."
+  return 7
 }
