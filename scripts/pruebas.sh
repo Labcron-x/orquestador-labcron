@@ -158,6 +158,60 @@ done
   echo 'Strata simulado: conexión, progreso, inactividad y razonamiento low OK'
 )
 
+(
+  export ORQ_CONFIG=/dev/null HOME="$TMP_PRUEBA"
+  export LLAMACPP_KEY=clave-ficticia LLAMACPP_URL=http://llamacpp.invalid
+  unset LOCAL_CONTEXTO_MIN OPENCODE_CONFIG_CONTENT
+  source "$DIR_SKILL/scripts/comun.sh" ""
+  cargar_agente local
+  id=org/repo-GGUF:Q4_0
+  curl() {
+    [ "$6" = 'Authorization: Bearer clave-ficticia' ] || return 1
+    case $7 in
+      "$LLAMACPP_URL/health") echo '{"status":"ok"}' ;;
+      "$LLAMACPP_URL/models")
+        printf '{"data":[{"id":"otro-modelo","status":{"value":"loaded","args":["--ctx-size","65536"]}},{"id":"%s","status":{"value":"unloaded","args":%s},"context_length":1048576}]}\n' "$id" "$args_modelo" ;;
+      "$LLAMACPP_URL/props")
+        [ "$8" = -G ] && [ "$9" = --data-urlencode ] && [ "${10}" = "model=$id" ] || return 1
+        [ -n "$props" ] || return 22
+        printf '%s\n' "$props" ;;
+      *) return 1 ;;
+    esac
+  }
+  comprobar_limite() {
+    node -e 'const a = require("assert"), c = JSON.parse(process.env.OPENCODE_CONFIG_CONTENT);
+      a.deepStrictEqual(c.provider.llamacpp.models[process.argv[1]].limit,
+        {context: 32768, output: 8192});' "$id"
+  }
+
+  props=''
+  for opcion in --ctx-size -c; do
+    args_modelo='["llama-server","'"$opcion"'","32768"]'
+    local_listo "llamacpp/$id"
+    comprobar_limite
+  done
+
+  args_modelo='["llama-server","--ctx-size","16384"]'
+  props='{"default_generation_settings":{"n_ctx":32768}}'
+  local_listo "llamacpp/$id"
+  comprobar_limite
+
+  unset OPENCODE_CONFIG_CONTENT
+  props=''
+  estado=0
+  salida=$(local_listo "llamacpp/$id" 2>&1) || estado=$?
+  [ "$estado" = 7 ]
+  [[ "$salida" = 'llama.cpp tiene 16384 tokens de contexto; el agente local necesita al menos 32768.'* ]]
+
+  args_modelo='["llama-server","--alias","org/repo-GGUF:Q4_0"]'
+  estado=0
+  local_listo "llamacpp/$id" >"$TMP_PRUEBA/registro" 2>&1 || estado=$?
+  [ "$estado" = 7 ]
+  [ "$(< "$TMP_PRUEBA/registro")" = "No pude leer el contexto de llama.cpp para $id. Revisa Labcron → Modelos Locales › llama.cpp." ]
+  [ -z "${OPENCODE_CONFIG_CONTENT+x}" ]
+  echo 'llama.cpp simulado: contexto desde props y desde /models OK'
+)
+
 node - "$DIR_SKILL" "$TMP_PRUEBA" <<'NODE'
 const fs = require('fs'), assert = require('assert'), {execFileSync} = require('child_process');
 const [skill, tmp] = process.argv.slice(2), registro = tmp + '/registro';

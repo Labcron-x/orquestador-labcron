@@ -15,7 +15,7 @@ On top of that, the **Labcron Router LLM** pools free quotas from dozens of prov
 
 [![Download for Windows](https://img.shields.io/badge/⬇_Download_for_Windows-Labcron--Setup.exe-16a34a?style=for-the-badge&logo=windows)](https://github.com/Labcron-x/orquestador-labcron/releases/latest/download/Labcron-Setup.exe)
 
-[**Install**](#installation) · [What's included](#whats-included-all-in-one) · [Orchestrators](#orquestadores) · [Skills](#skills) · [Strata](#strata) · [REA](#rea) · [How it works](#how-it-works) · [Español](README.md)
+[**Install**](#installation) · [What's included](#whats-included-all-in-one) · [Orchestrators](#orquestadores) · [Skills](#skills) · [Local model](#strata) · [REA](#rea) · [How it works](#how-it-works) · [Español](README.md)
 
 </div>
 
@@ -46,7 +46,7 @@ Labcron fixes this: **Claude thinks, splits work and validates**, tasks run acro
 | Claude as the lead that splits, assigns and validates. | Over 1,000 million free tokens per month, and it grows with every key your team adds. |
 | Several AIs in parallel, each in its own copy. | 46 providers and 438 free models. |
 | A finished result, not loose pieces. | A single OpenAI-compatible `/v1`, with your keys encrypted. |
-| 🧠 **Local models (Strata)** | 🎨 **Marketing skills** |
+| 🧠 **Local models (Strata or llama.cpp)** | 🎨 **Marketing skills** |
 | Runs models on your GPU, no quota or internet. | Posts and ads for Facebook and Instagram. |
 | Great for tests and small tasks. | Vertical videos for TikTok, Reels and Stories. |
 | Turned on from the panel when you need it. | Verified, SEO-ready news for your site and socials. |
@@ -93,22 +93,18 @@ Example: `/orquestar-agentes Prepara 3 anuncios para Instagram de mi tienda con 
 
 
 <a id="strata"></a>
-## 🧠 Local models with Strata
+## 🧠 Local models with Strata or llama.cpp
 
-AI on your own GPU: no quota, no internet, private. **Qwen4-35B-A3B (35B, MoE) works as one more agent on the team that Claude orchestrates** (the `local` agent).
+The `local` agent uses whichever engine is running in Labcron. You can use **Qwen4-35B-A3B (35B, MoE)** with Strata or an installed GGUF model with llama.cpp. Requests run on your PC without a quota or internet connection.
 
-- **Runs Qwen4-35B-A3B (35B, MoE) on graphics cards from 6 GB**: **Compact, Balanced or Ultra** pack, and the panel marks the one recommended for your PC and whether it fits.
-- **No quota or connection:** models run on your PC; the first download is 23 to 40 GB (first time only).
-- **Private:** what you ask stays on your machine.
-- **Installs without admin rights**, picks a drive with enough room for you, and turns on from the panel (Local models), with a start button and a **Strata monitor** to watch it work.
-- **The orchestrator uses it as the `local` agent** for small tasks and tests, straight from your graphics card (no router). Honest: slower than the cloud and handles one task at a time.
-- **Windows x64 only** (for now).
+- **Strata** offers **Compact, Balanced, and Ultra** packs for graphics cards with 6 GB or more. The panel shows which pack it recommends and whether it fits. The first download is 23 to 40 GB, and the **Strata monitor** shows progress. Strata installs without admin rights on Windows x64.
+- **llama.cpp** uses the GGUF model you choose in Labcron when it is installed. Automatic mode falls back to the loaded model or the first available model in the catalog. It skips downloads and incomplete models.
 
 Example: `/orquestar-agentes resume este README` (with the `local` agent enabled in the orchestrator priority).
 
 **How to enable it**
-1. Open the panel at **Local models** and download/start Strata (pick a pack; the first download is 23 to 40 GB).
-2. In **Orchestrator → Agent priority** enable the `local` agent and pick the reasoning (Low recommended).
+1. Open **Labcron → Startup › Local model** and install and start Strata or llama.cpp.
+2. Under **Orchestrator → Agent priority**, enable **Local model** and choose a reasoning level (Low recommended).
 3. Ask for a small task; for speed or large tasks, use the cloud agents.
 
 <a id="rea"></a>
@@ -137,14 +133,14 @@ Example: `/orquestar-agentes analiza el .asar de mi app y dime qué hace su proc
 flowchart LR
     A[You ask for the result] --> B[Claude splits and assigns]
     B --> C[Agents in parallel<br/>agy, OpenCode, Codex...]
-    C --> D[Models from:<br/>Labcron Router LLM · 46 free providers<br/>Strata · your GPU<br/>your plan · Google/ChatGPT]
+    C --> D[Models from:<br/>Labcron Router LLM · 46 free providers<br/>Strata or llama.cpp · your GPU<br/>your plan · Google/ChatGPT]
     D --> E[Claude reviews and merges]
     E --> F[Finished result]
 ```
 
 1. **You ask for the result** with `/orquestar-agentes`.
 2. **Claude splits** the work into tasks and picks the agent for each one.
-3. **The AIs work in parallel**, each in its own copy, with their own plan, the Labcron Router LLM or Strata.
+3. **The AIs work in parallel**, each in its own copy, with their own plan, the Labcron Router LLM, or a local model (Strata or llama.cpp).
 4. **Claude reviews and merges** what they deliver and tells you when it's ready.
 
 <!-- CAPTURA: docs/img/orquestador-en-accion.png -->
@@ -242,7 +238,7 @@ Ask in plain language inside Claude Code:
 | **Gemini CLI** | Long context, agy replacement | Free with a Google account |
 | **Labcron** | Backup when the others run out of quota | Free with provider keys |
 | **Codex** | Complex tasks, hard debugging and delicate reviews | Your ChatGPT plan |
-| **Strata** (`local`) | Tests and small tasks with no quota or internet | Free, on your GPU |
+| **Local model** (`local`) | Tests and small tasks with no quota or internet | Strata or llama.cpp on your GPU |
 
 ## Security and control
 
@@ -275,7 +271,7 @@ The router switches provider when one runs out; if all reach their limit, it wai
 <details>
 <summary>Does it work offline?</summary>
 
-For working with no quota or connection you have **Strata**'s local models, running on your GPU. The rest of the agents and providers need internet.
+For work without a quota or internet connection, you can run local models on your GPU with **Strata or llama.cpp**. The rest of the agents and providers need internet.
 </details>
 
 <details>
