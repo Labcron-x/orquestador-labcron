@@ -129,6 +129,21 @@ bash $S/scripts/esperar.sh "<qué se espera>" <plazo_seg> <comando de chequeo...
 - Si una espera ya en curso no va a servir (filtro mal escrito, plazo absurdo), córtala y lanza otra; no confíes en
   un vigilante que no avisa.
 
+## Publicar una versión
+
+Pide autorización explícita al usuario antes de publicar. Escribe primero las notas o usa `--notas-auto`
+y revisa el archivo generado antes de repetir el comando. `--notas-auto` usa el primer agente instalado
+de `ORQ_PRIORIDAD` (separada por espacios), o el agente de consulta si no hay una lista configurada.
+Desde el repo del proyecto, usa el script en segundo plano para ejecutar la publicación completa:
+
+```bash
+bash "$S/scripts/publicar.sh" <versión> [--prueba] [--conservar '<regex>'] [--sin-docker] [--notas-auto] [--simular] &
+```
+
+Configura la rama, los archivos de versión y notas, los workflows, el mínimo de archivos y los reintentos en
+`docs/agentes/publicar.conf`, siguiendo [plantillas/publicar.conf](plantillas/publicar.conf).
+Salidas: **0** publicada o simulación completa, **1** fallo, **2** notas listas para revisar, **3** requisito pendiente.
+
 ## Entre tareas
 
 - Corre `bash $S/scripts/consumo.sh [días|todo]` al cerrar un lote o si el usuario pregunta por gasto: tokens, fallos y
