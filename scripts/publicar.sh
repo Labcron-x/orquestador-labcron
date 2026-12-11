@@ -159,7 +159,7 @@ generar_notas() {
     fi
   fi
   asuntos=$(git log "$rango" --format='%s' 2>/dev/null) || fallo notas 'no pude leer los asuntos de los commits.'
-  local pregunta="Redacta las notas de $etiqueta en español y Markdown. Devuelve solo las notas.
+  local pregunta="Redacta las notas de $etiqueta en Markdown, en el mismo idioma o idiomas y con el mismo formato que el ejemplo; si no hay ejemplo, en español. Devuelve solo las notas.
 
 Asuntos de los commits:
 $asuntos
