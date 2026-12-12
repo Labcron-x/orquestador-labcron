@@ -107,13 +107,24 @@ done
   : > "$registro"
   VIGILAR_MAX_MIN=0 corte 'tiempo máximo (0 min)'
 
+  # En círculo: la misma herramienta con la misma entrada 3 veces corta; 2 no.
+  : > "$registro"
+  linea='{"type":"tool_use","part":{"tool":"bash","state":{"input":{"command":"git status --porcelain"}}}}'
+  printf '%s\n%s\n' "$linea" "$linea" >> "$registro"
+  [ -z "$(node "$DIR_SCRIPTS/extraer.js" "$registro" --circulo 0 3)" ]
+  printf '%s\n' "$linea" >> "$registro"
+  [ "$(node "$DIR_SCRIPTS/extraer.js" "$registro" --circulo 0 3)" = 'bash repetido 3 veces' ]
+  ORQ_VIGILAR_SEG=60 VIGILAR_CIRCULO=3 corte 'en círculo: bash repetido 3 veces'
+  : > "$registro"
+
   LOCAL_VIGILAR_MAX_MIN=90
   cargar_agente local
   [ "$VIGILAR_CUOTA" = 0 ]
   [ "$VIGILAR_MAX_MIN" = 90 ]
+  [ "$VIGILAR_CIRCULO" = 3 ]
   declare -F agente_vivo >/dev/null
   cargar_agente opencode
-  [ -z "${VIGILAR_CUOTA+x}${VIGILAR_MAX_MIN+x}" ]
+  [ -z "${VIGILAR_CUOTA+x}${VIGILAR_MAX_MIN+x}${VIGILAR_CIRCULO+x}" ]
   if declare -F agente_vivo >/dev/null; then exit 1; fi
   echo 'Vigilante: cuota, bytes previos, actividad, tope y cambio de adaptador OK'
 )
@@ -146,6 +157,12 @@ done
   agente_vivo
   metricas_prueba='{"live":{"state":"generating","prompt_read":11,"generated":1,"elapsed_s":2}}'
   agente_vivo
+  # Así lo informa Strata real mientras piensa: prompt_read en null y generated avanzando.
+  metricas_prueba='{"live":{"state":"generating","phase":"thinking","prompt_read":null,"generated":54,"elapsed_s":3}}'
+  agente_vivo
+  metricas_prueba='{"live":{"state":"generating","phase":"thinking","prompt_read":null,"generated":132,"elapsed_s":6}}'
+  agente_vivo
+  if agente_vivo; then exit 1; fi
   metricas_prueba='{"live":{"state":"idle","prompt_read":0,"generated":0,"elapsed_s":0}}'
   if agente_vivo; then exit 1; fi
   metricas_prueba='más tarde'
@@ -154,7 +171,8 @@ done
   local_listo strata/auto
   node -e 'const a = require("assert"), c = JSON.parse(process.env.OPENCODE_CONFIG_CONTENT);
     a.deepStrictEqual(c.provider.strata.models["modelo-local"].options,
-      {reasoningEffort: "low", temperature: 1, top_p: 0.95, top_k: 20, presence_penalty: 0});'
+      {reasoningEffort: "low", temperature: 1, top_p: 0.95, top_k: 20, presence_penalty: 0});
+    a.deepStrictEqual(c.provider.strata.models["modelo-local"].limit, {context: 131072, output: 12000});'
   echo 'Strata simulado: conexión, progreso, inactividad y razonamiento low OK'
 )
 

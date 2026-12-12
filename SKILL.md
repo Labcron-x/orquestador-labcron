@@ -61,7 +61,7 @@ agente para lo complejo; lo rutinario va a los gratuitos para no gastar la cuota
 | Imágenes (ilustraciones, fondos, maquetas) | `agy` (genera imágenes) |
 | Sistemas web con la sesión del usuario (administradores, portales, formularios con login) | **Claude**, no se delega (ver abajo) |
 
-- Asigna a `local` solo tareas de 1–2 archivos chicos (menos de ~20 KB en total). Indica las líneas a tocar, copia en la tarea lo que necesite de otros archivos y ordénale que no explore ni abra otros archivos. Pide solo la prueba o el lint del archivo. Divide las tareas más grandes en pasos o asígnalas a otro agente.
+- A `local` (modelos locales de Labcron) dale siempre una **receta**, nunca un objetivo: Claude diseña el cambio, lo prueba en una copia y lo entrega como parche (`git apply`) o `sed` ya probados, un comando por paso, con prohibición de explorar, verificación corta y razonamiento `low`. Una tarea local a la vez. Plantilla `$S/plantillas/tarea-local.md`; reglas y mediciones en [guias/modelos-locales.md](guias/modelos-locales.md). Si la receta falla, corrígela o pasa la tarea a otro agente; no subas el razonamiento.
 - **Sistemas con la sesión del usuario:** los navegadores de los agentes son aislados y corren en segundo plano; nadie
   puede iniciar sesión ahí. Hazlo tú con el MCP `chrome-devtools`: abre la página, pide al usuario que inicie sesión
   en esa ventana y te avise; nunca pidas ni escribas su contraseña. Delega en paralelo lo que no necesita sesión

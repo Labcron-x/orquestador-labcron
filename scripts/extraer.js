@@ -1,10 +1,10 @@
 // Lee el registro de cualquier agente (agy, OpenCode, Gemini CLI, Codex).
-// Uso: node extraer.js <registro> [--sesion | --respuesta | --uso [--desde <bytes>] | --bloqueo <bytes>]
+// Uso: node extraer.js <registro> [--sesion | --respuesta | --uso [--desde <bytes>] | --bloqueo <bytes> | --circulo <bytes> [veces]]
 const fs = require("fs");
 const [, , ruta, modo] = process.argv;
 let texto = "";
 if (fs.existsSync(ruta)) {
-  const desde = modo === "--bloqueo" ? Number(process.argv[4] ?? 0)
+  const desde = modo === "--bloqueo" || modo === "--circulo" ? Number(process.argv[4] ?? 0)
     : modo === "--uso" && process.argv.includes("--desde")
       ? Number(process.argv[process.argv.indexOf("--desde") + 1]) : 0;
   if (!Number.isSafeInteger(desde) || desde < 0) throw new Error("Byte inicial inválido");
@@ -17,6 +17,25 @@ if (fs.existsSync(ruta)) {
 }
 
 const lineas = texto.split(/\r?\n/);
+
+if (modo === "--circulo") {
+  // Agente en círculo: la misma herramienta con la misma entrada N veces (OpenCode: eventos tool_use).
+  const veces = Number(process.argv[5] ?? 3), cuenta = new Map();
+  for (const linea of lineas) {
+    let e;
+    try { e = JSON.parse(linea); } catch { continue; }
+    const p = e?.type === "tool_use" ? e.part : null;
+    if (!p || typeof p.tool !== "string") continue;
+    const clave = p.tool + " " + JSON.stringify(p.state?.input ?? {});
+    const n = (cuenta.get(clave) ?? 0) + 1;
+    cuenta.set(clave, n);
+    if (Number.isSafeInteger(veces) && veces > 1 && n >= veces) {
+      process.stdout.write(`${p.tool} repetido ${n} veces`);
+      break;
+    }
+  }
+  process.exit(0);
+}
 
 if (modo === "--bloqueo") {
   const patron = /out of credits|quota exceeded|quota reached|RESOURCE_EXHAUSTED|insufficient_quota|usage limit|limit_exceeded|All models exhausted/i;
