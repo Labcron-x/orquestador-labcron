@@ -21,6 +21,19 @@ REPO=${LABCRON_LLM_REPO:-https://github.com/Labcron-x/labcron-llmapi.git}
 NODE_DIR="$HOME/.labcron-node"
 PUERTO=$(printf '%s' "$URL" | sed -nE 's#^https?://[^/:]+:([0-9]+).*#\1#p'); PUERTO=${PUERTO:-3001}
 LOG="$DIR/labcron.log"
+# Mientras actualizar compila, iniciar espera en vez de encender archivos a medio compilar.
+CANDADO="$DIR/.labcron-actualizando"
+esperar_candado() {
+  [ -n "${CANDADO_PROPIO:-}" ] && return 0
+  local tope=$(( SECONDS + ${LABCRON_ESPERA_CANDADO_SEG:-900} )) avisado=''
+  while [ -f "$CANDADO" ]; do
+    # Un candado de más de 30 min es de una actualización que se cortó: no bloquea.
+    [ $(( $(date +%s) - $(cat "$CANDADO" 2>/dev/null || echo 0) )) -gt 1800 ] && return 0
+    [ -z "$avisado" ] && { echo "Labcron se está actualizando; espero a que termine para encenderlo..." >&2; avisado=1; }
+    [ "$SECONDS" -ge "$tope" ] && { echo "Labcron sigue actualizándose; vuelve a intentar en unos minutos."; return 1; }
+    sleep "${LABCRON_ESPERA_CANDADO_PASO:-5}"
+  done
+}
 MODELO=${LABCRON_MODELO:-labcron/auto:balanced}; MODELO=${MODELO#labcron/}
 WIN=""; case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) WIN=1 ;; esac
 
@@ -119,6 +132,7 @@ ocupante() {
 }
 
 iniciar() {
+  esperar_candado || return 1
   vivo && { echo "Labcron LLM ya está corriendo en $URL"; return 0; }
   local ocupado
   ocupado=$(ocupante)
@@ -779,7 +793,7 @@ EOF
   esac
 }
 
-actualizar() {
+actualizar_router() {
   [ -d "$DIR/.git" ] || { echo "No está instalado en $DIR"; return 1; }
   buscar_node || { descargar_node && buscar_node; } || { echo "No pude conseguir el Node portátil del router"; return 1; }
   poner_al_dia || return 1
@@ -788,7 +802,17 @@ actualizar() {
     || { echo "Falló la compilación. Mira $DIR/instalacion.log"; return 1; }
   git -C "$DIR" rev-parse HEAD > "$DIR/node_modules/.labcron-compilado" || return 1
   recompilar_si_cambio_node || return 1
+  # Si alguien lo encendió durante la compilación, corre la versión vieja: se reinicia con la nueva.
+  vivo && { detener >/dev/null || return 1; }
   iniciar
+}
+
+actualizar() {
+  date +%s > "$CANDADO" 2>/dev/null
+  local r=0
+  CANDADO_PROPIO=1 actualizar_router || r=$?
+  rm -f "$CANDADO"
+  return $r
 }
 
 lista() {

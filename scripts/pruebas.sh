@@ -515,4 +515,18 @@ NODE
   rm -f "$TMP_PRUEBA/consumo.jsonl" "$LOG.jsonl"
   echo 'Registro: JSON válido, consulta, modelo, sin datos, off y errores silenciosos OK'
 )
+
+(
+  dir=$(mktemp -d)
+  date +%s > "$dir/.labcron-actualizando"
+  salida=$(LABCRON_LLM_DIR="$dir" LABCRON_URL=http://127.0.0.1:59997 LABCRON_ESPERA_CANDADO_SEG=1 LABCRON_ESPERA_CANDADO_PASO=1 \
+    ORQ_CONFIG=/dev/null bash "$DIR_SKILL/scripts/labcron-llm.sh" iniciar 2>&1) && { echo "candado fresco: no debía encender"; exit 1; }
+  grep -q 'se está actualizando' <<<"$salida" || { echo "candado fresco: falta el aviso: $salida"; exit 1; }
+  echo $(( $(date +%s) - 4000 )) > "$dir/.labcron-actualizando"
+  salida=$(LABCRON_LLM_DIR="$dir" LABCRON_URL=http://127.0.0.1:59997 LABCRON_ESPERA_CANDADO_SEG=1 \
+    ORQ_CONFIG=/dev/null bash "$DIR_SKILL/scripts/labcron-llm.sh" iniciar 2>&1) || true
+  grep -q 'se está actualizando' <<<"$salida" && { echo "candado viejo: no debía esperar"; exit 1; }
+  rm -rf "$dir"
+  echo 'Labcron: iniciar espera a una actualización en curso e ignora un candado viejo OK'
+)
 echo 'Pruebas sin git OK'
