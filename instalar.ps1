@@ -596,17 +596,25 @@ if (-not (Test-Path (Join-Path $Router '.git'))) {
 } else {
   $atraso = Get-Atraso $Router
   if ($atraso -le 0) {
-    $compilado = $true
-    if ($script:Instala) {
-      $marca = Join-Path $Router 'node_modules\.labcron-compilado'
-      $headRouter = & git -C $Router rev-parse HEAD 2>$null
-      $compilado = ($LASTEXITCODE -eq 0 -and
-        (Test-Path -LiteralPath $marca -PathType Leaf) -and
-        $headRouter -ceq ([string](Get-Content -LiteralPath $marca -Raw -ErrorAction SilentlyContinue)).TrimEnd([char[]]"`r`n") -and
-        (Test-Path -LiteralPath (Join-Path $Router 'server\dist\index.js') -PathType Leaf) -and
-        (Test-Path -LiteralPath (Join-Path $Router 'client\dist\index.html') -PathType Leaf))
-    }
+    $marca = Join-Path $Router 'node_modules\.labcron-compilado'
+    $headRouter = & git -C $Router rev-parse HEAD 2>$null
+    $compilado = ($LASTEXITCODE -eq 0 -and
+      (Test-Path -LiteralPath $marca -PathType Leaf) -and
+      $headRouter -ceq ([string](Get-Content -LiteralPath $marca -Raw -ErrorAction SilentlyContinue)).TrimEnd([char[]]"`r`n") -and
+      (Test-Path -LiteralPath (Join-Path $Router 'server\dist\index.js') -PathType Leaf) -and
+      (Test-Path -LiteralPath (Join-Path $Router 'client\dist\index.html') -PathType Leaf))
     if ($compilado) { Add-Resultado 'Router Labcron LLM' 'ok' 'al día' }
+    elseif ($script:Modo -eq 'actualizar' -and $hayOrq) {
+      Write-Progreso 'labcron-llm.sh actualizar: el código está al día pero falta compilarlo; compila y reinicia el router...'
+      $ok = Invoke-Bash $labcronSh @('actualizar')
+      if ($ok) { Add-Resultado 'Router Labcron LLM' 'hecho' 'recompilado y reiniciado' }
+      else {
+        $comando = 'bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh actualizar'
+        $motivo = Get-MotivoBash
+        $nota = if ($motivo) { "$motivo · reintenta: $comando" } else { "reintenta en Git Bash: $comando" }
+        Add-Resultado 'Router Labcron LLM' 'falta' $nota
+      }
+    }
     else { Add-Resultado 'Router Labcron LLM' 'falta' 'no quedó compilado · usa Reparar' }
   }
   elseif ($script:Modo -eq 'revisar') { Add-Resultado 'Router Labcron LLM' 'nuevo' ('{0} cambios nuevos' -f $atraso) }
