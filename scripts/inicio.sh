@@ -58,7 +58,10 @@ if cambios=$(git status --porcelain) && [ -n "$cambios" ]; then
 fi
 
 worktrees=""
-for wt in "$(dirname "$raiz")/wt-$nombre-"*; do
+padre=$(dirname "$raiz")
+if [ -n "${ORQ_WT_PADRE:-}" ]; then padre=$ORQ_WT_PADRE
+elif [ "$(basename "$padre")" = skills ]; then padre="$HOME/.local/share/orquestar-agentes/worktrees"; fi
+for wt in "$padre/wt-$nombre-"*; do
   [ -d "$wt" ] && worktrees="${worktrees}${worktrees:+, }${wt##*/}"
 done
 if [ -n "$worktrees" ]; then

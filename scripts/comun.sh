@@ -4,6 +4,16 @@ DIR_SKILL=$(dirname "$DIR_SCRIPTS")
 CONFIG=${ORQ_CONFIG:-$HOME/.config/orquestar-agentes/config}
 [ -f "$CONFIG" ] && source "$CONFIG"
 
+# Carpeta de los worktrees y registros de un repo: junto al repo, salvo que el repo esté instalado como skill
+# (<...>/skills/<repo>): ahí Claude Code cargaría cada worktree como una skill más. ORQ_WT_PADRE la fija a mano.
+padre_worktrees() {  # <raíz del repo>
+  local padre
+  padre=$(dirname "$1")
+  if [ -n "${ORQ_WT_PADRE:-}" ]; then padre=$ORQ_WT_PADRE
+  elif [ "$(basename "$padre")" = skills ]; then padre="$HOME/.local/share/orquestar-agentes/worktrees"; fi
+  printf '%s\n' "$padre"
+}
+
 # Nombres viejos o cortos → adaptador en agentes/.
 normalizar_agente() {
   case $1 in
@@ -55,7 +65,8 @@ if [ -n "${1:-}" ]; then
   [ -n "$RAIZ" ] || { echo "No estás en un repo git (para preguntas sin repo usa consultar.sh)"; exit 2; }
   REPO=$(basename "$RAIZ")
   MARCA="[orq-claude $REPO/$ID]"
-  PADRE=$(dirname "$RAIZ")
+  PADRE=$(padre_worktrees "$RAIZ")
+  mkdir -p "$PADRE"
   WT="$PADRE/wt-$REPO-$ID"
   LOG="$PADRE/$REPO-$ID"
   TAREA="docs/agentes/tareas/$ID.md"
