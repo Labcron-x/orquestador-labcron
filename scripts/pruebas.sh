@@ -46,6 +46,15 @@ done
 
 (
   ORQ_CONFIG=/dev/null source "$DIR_SKILL/scripts/comun.sh" ""
+  unset ORQ_WT_PADRE
+  [ "$(padre_worktrees /c/proyectos/mi-app)" = /c/proyectos ]
+  [ "$(padre_worktrees "$HOME/.claude/skills/orquestar-agentes")" = "$HOME/.local/share/orquestar-agentes/worktrees" ]
+  [ "$(ORQ_WT_PADRE=/tmp/wts padre_worktrees /c/proyectos/mi-app)" = /tmp/wts ]
+  echo 'Worktrees: junto al repo, fuera de la carpeta de skills y ORQ_WT_PADRE OK'
+)
+
+(
+  ORQ_CONFIG=/dev/null source "$DIR_SKILL/scripts/comun.sh" ""
   RAIZ=$TMP_PRUEBA TAREA=tarea
   for ID in REV-1 INV-1 CX-1; do
     : > "$RAIZ/$TAREA"

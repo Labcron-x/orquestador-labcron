@@ -5,6 +5,7 @@
 # ── Modo y consumo ────────────────────────────────────────────────────────────────
 # ORQ_MODO="escritura"                  # modo por defecto de las tareas (escritura | lectura)
 # ORQ_CONSUMO="off"                     # o una ruta: dónde guardar el registro de consumo (consumo.sh)
+# ORQ_WT_PADRE="$HOME/worktrees"        # carpeta de los worktrees (por defecto junto al repo; si el repo es una skill instalada, ~/.local/share/orquestar-agentes/worktrees)
 
 # ── Agente preferido para cada función (lo lee Claude al repartir) ─────────────────
 ORQ_IMPLEMENTA="agy"          # código y UI
