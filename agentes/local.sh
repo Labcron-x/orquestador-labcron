@@ -11,6 +11,7 @@ LOGIN="sin login: usa la clave local de Strata o llama.cpp"
 FUERTE="modelo local (Strata o llama.cpp) en tu GPU, sin cuota ni internet, para tareas chicas y pruebas"
 VIGILAR_CUOTA=0
 VIGILAR_MAX_MIN=${LOCAL_VIGILAR_MAX_MIN:-120}
+VIGILAR_CIRCULO=${LOCAL_CIRCULO:-3}  # misma herramienta y entrada 3 veces = en círculo; 0 lo apaga
 STRATA_AVANCE=""
 LLAMACPP_AVANCE=""
 MODELO_LOCAL=""
@@ -119,8 +120,9 @@ strata_vivo() {  # Con url y key del vigilante.
     STRATA_AVANCE=$(node -e '
       try {
         const {state, prompt_read, generated, elapsed_s} = JSON.parse(require("fs").readFileSync(0, "utf8")).live;
-        const avance = [prompt_read, generated, elapsed_s];
-        if (typeof state === "string" && state && state !== "idle" && avance.every(Number.isFinite))
+        // Mientras piensa, Strata deja prompt_read en null (solo cuenta generated): un campo vacío no es inactividad.
+        const avance = [prompt_read, generated, elapsed_s].map(v => Number.isFinite(v) ? v : null);
+        if (typeof state === "string" && state && state !== "idle" && avance.some(v => v !== null))
           console.log(JSON.stringify(avance));
       } catch {}' <<< "$metricas") || return 1
   fi
@@ -183,6 +185,8 @@ local_listo() {  # <modelo pedido>
   esac
   if [ -n "$servido" ]; then
     export STRATA_KEY=$key STRATA_BASE_URL="$url/v1"
+    # Contexto que sirve Strata (para fijar el tope de salida sin achicar la ventana).
+    contexto=$(curl -fsS -m 3 "$url/health" 2>/dev/null | node -e 'try { const n = JSON.parse(require("fs").readFileSync(0, "utf8")).max_context; if (Number.isSafeInteger(n) && n > 0) console.log(n); } catch {}') || contexto=""
   else
     motor=llamacpp
     llamacpp_conexion
@@ -212,7 +216,7 @@ local_listo() {  # <modelo pedido>
   fi
   # Sin MCP por defecto para ahorrar contexto. LOCAL_MCP=1 conserva sus herramientas.
   OPENCODE_CONFIG_CONTENT=$(node -e '
-    const [motor, modelo, esfuerzo, mcp, contexto] = process.argv.slice(1);
+    const [motor, modelo, esfuerzo, mcp, contexto, salidaMax] = process.argv.slice(1);
     const opciones = { reasoningEffort: esfuerzo };
     const proveedor = { models: { [modelo]: { options: opciones } } };
     if (motor === "strata") {
@@ -220,6 +224,10 @@ local_listo() {  # <modelo pedido>
       Object.assign(opciones, esfuerzo === "off"
         ? { temperature: 0.7, top_p: 0.8, top_k: 20, presence_penalty: 1.5 }
         : { temperature: 1.0, top_p: 0.95, top_k: 20, presence_penalty: 0 });
+      // Strata deja pensar hasta el 75 % de max_tokens (24 000 de 32 000: unos 15 min a 28 t/s en una tarjeta de 8 GB).
+      // Un tope de salida chico acota el razonamiento de cada paso. LOCAL_SALIDA_MAX=0 lo quita.
+      const salida = Number(salidaMax), context = Number(contexto) || 131072;
+      if (Number.isSafeInteger(salida) && salida > 0) proveedor.models[modelo].limit = { context, output: salida };
     } else {
       const context = Number(contexto);
       proveedor.npm = "@ai-sdk/openai-compatible";
@@ -231,7 +239,7 @@ local_listo() {  # <modelo pedido>
     }
     const c = { provider: { [motor]: proveedor } };
     if (mcp !== "1") c.mcp = Object.fromEntries(["playwright", "markitdown", "context7", "chrome-devtools"].map(n => [n, { enabled: false }]));
-    console.log(JSON.stringify(c));' "$motor" "$servido" "${LOCAL_RAZONAMIENTO:-low}" "${LOCAL_MCP:-0}" "$contexto") || return 7
+    console.log(JSON.stringify(c));' "$motor" "$servido" "${LOCAL_RAZONAMIENTO:-low}" "${LOCAL_MCP:-0}" "$contexto" "${LOCAL_SALIDA_MAX:-12000}") || return 7
   MODELO_LOCAL="$motor/$servido"
   export OPENCODE_CONFIG_CONTENT
 }

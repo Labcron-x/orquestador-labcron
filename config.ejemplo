@@ -26,6 +26,8 @@ ORQ_CONSULTA="opencode"       # preguntas sin repo (consultar.sh)
 # LABCRON_ESCALA="labcron/auto:balanced labcron/auto:reliable labcron/auto:fast labcron/auto:smart"
 # LOCAL_RAZONAMIENTO="low"    # off | low (por defecto) | high | xhigh
 # LOCAL_VIGILAR_MAX_MIN="120"  # tope total de minutos del agente local
+# LOCAL_CIRCULO="3"           # corta al agente local si repite 3 veces la misma acción; 0 = no
+# LOCAL_SALIDA_MAX="12000"     # Strata: tokens de salida por paso (piensa hasta el 75 %); 0 = sin tope
 
 # ── Labcron LLM (agente "labcron"): guias/labcron-llm.md · scripts/labcron-llm.sh ──
 # LABCRON_URL="http://localhost:3001"
