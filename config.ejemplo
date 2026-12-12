@@ -19,6 +19,7 @@ ORQ_CONSULTA="opencode"       # preguntas sin repo (consultar.sh)
 # AGY_ESCALA="gemini-3.8-flash-low gemini-3.8-flash-medium gemini-3.8-flash-high claude-sonnet-5-5-high claude-opus-5-5-high"
 # OPENCODE_MODELO="opencode/big-pickle"
 # OPENCODE_ESCALA="opencode/big-pickle opencode/deepseek-v4.1-flash-free opencode/glm-5.3-flash-free"
+# OPENCODE_MODELO / LABCRON_MODELO aceptan "modelo@variante" (p. ej. opencode/deepseek-v4.1-flash-free@high): --variant de opencode.
 # GEMINI_CLI_MODELO="gemini-3.8-flash"  # vacío = el del CLI (Auto, suele dar 503 en cuota gratis)
 # GEMINI_CLI_ESCALA=""
 # CODEX_MODELO="@high"         # <modelo>@<esfuerzo>; sin modelo = el de ~/.codex/config.toml

@@ -9,14 +9,16 @@ FUERTE="comandos libres (instalar, generar, migraciones), pruebas, docs, investi
 # --agent build trabaja directo; el agente orchestrator subdelega en modelos de pago y falla.
 agente_lanzar() {
   local tipo=build flags=()
+  local mod=(-m "$2"); [[ $2 == *@* ]] && mod=(-m "${2%@*}" --variant "${2##*@}")
   if [ "${MODO:-escritura}" = lectura ]; then tipo=plan
   else read -r -a flags <<< "${OPENCODE_FLAGS:-}"; fi
-  opencode run "${flags[@]}" --agent "$tipo" -m "$2" --format json "$1" < /dev/null
+  opencode run "${flags[@]}" --agent "$tipo" "${mod[@]}" --format json "$1" < /dev/null
 }
 agente_reintentar() {
   local tipo=build flags=()
+  local mod=(-m "$2"); [[ $2 == *@* ]] && mod=(-m "${2%@*}" --variant "${2##*@}")
   if [ "${MODO:-escritura}" = lectura ]; then tipo=plan
   else read -r -a flags <<< "${OPENCODE_FLAGS:-}"; fi
-  opencode run "${flags[@]}" --agent "$tipo" -m "$2" ${3:+-s "$3"} --format json "$1" < /dev/null
+  opencode run "${flags[@]}" --agent "$tipo" "${mod[@]}" ${3:+-s "$3"} --format json "$1" < /dev/null
 }
 agente_modelos() { opencode models opencode; }
