@@ -37,12 +37,23 @@ if (a === 'agy' || a === 'opencode') assert.strictEqual(args.includes('--insegur
 assert.strictEqual(stdin, '');
 assert(args.includes('prompt con espacios'));
 if (funcion === 'agente_reintentar' && ['agy', 'opencode'].includes(a)) assert(args.includes('sesion de prueba'));
+if (a === 'opencode') assert.strictEqual(args[args.indexOf('-m') + 1], 'modelo-de-prueba');
 NODE
       done
     done
     echo "$a: lanzar/reintentar, lectura/escritura y stdin OK"
   )
 done
+
+(
+  source "$DIR_SKILL/agentes/opencode.sh"
+  agente_lanzar 'p' 'opencode/big-pickle@high'
+  mapfile -t args < "$TMP_PRUEBA/args"
+  printf '%s\n' "${args[@]}" | grep -qx -- '--variant' && printf '%s\n' "${args[@]}" | grep -qx 'high' \
+    && printf '%s\n' "${args[@]}" | grep -qx 'opencode/big-pickle' && ! printf '%s\n' "${args[@]}" | grep -q '@' \
+    || { echo "opencode modelo@variante: FALLA"; exit 1; }
+  echo "opencode: modelo@variante -> --variant OK"
+)
 
 (
   ORQ_CONFIG=/dev/null source "$DIR_SKILL/scripts/comun.sh" ""
