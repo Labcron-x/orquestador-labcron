@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Uso: limpiar.sh <ID>   Después de integrar: quita worktree, rama y registros. FORZAR=1 descarta sin integrar (lo archiva antes).
+#      limpiar.sh --archivo   Lista el trabajo archivado (recuperar: git switch -c agente/<ID> <ref>).
 set -u
-source "$(dirname "$0")/comun.sh" "${1:?Uso: limpiar.sh <ID>}"
 if [ "${1:-}" = --archivo ]; then
-  git for-each-ref refs/orquestar/archivo --sort=-committerdate \
-    --format='%(refname)  %(committerdate:relative)  %(subject)' | sed 's#^refs/orquestar/archivo/#refs/orquestar/archivo/#'
+  git for-each-ref refs/orquestar/archivo --sort=-committerdate --format='%(refname)  %(committerdate:relative)  %(subject)'
   exit 0
 fi
+source "$(dirname "$0")/comun.sh" "${1:?Uso: limpiar.sh <ID>}"
 if ! git -C "$RAIZ" branch --merged HEAD --format='%(refname:short)' | grep -qx "agente/$ID" && [ "${FORZAR:-}" != 1 ]; then
   echo "agente/$ID no está integrada en $(git -C "$RAIZ" rev-parse --abbrev-ref HEAD). Usa FORZAR=1 para descartarla."
   exit 2
