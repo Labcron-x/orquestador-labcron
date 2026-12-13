@@ -666,4 +666,65 @@ NODE
   cd / && rm -rf "$d"
   echo 'Revisar: tabla de comprobaciones y arreglos seguros OK'
 )
+
+(
+  base=$(mktemp -d); export LABCRON_LLM_DIR="$base/llm" LABCRON_URL=http://127.0.0.1:59996 ORQ_CONFIG=/dev/null
+  preparar() {  # versión que funciona: v1
+    rm -rf "$base/llm" && mkdir -p "$base/llm/server/data" "$base/llm/client" "$base/llm/node_modules/dep"
+    git -C "$base/llm" init -q -b main && git -C "$base/llm" -c user.name=t -c user.email=t@t commit -q --allow-empty -m v2
+    mkdir -p "$base/llm/server/dist" "$base/llm/client/dist"
+    echo v1 > "$base/llm/server/dist/index.js"; echo v1 > "$base/llm/client/dist/index.html"
+    echo v1 > "$base/llm/node_modules/dep/x"; echo v1commit > "$base/llm/node_modules/.labcron-compilado"
+    echo base-v1 > "$base/llm/server/data/freeapi.db"
+  }
+  LABCRON_LLM_SOLO_FUNCIONES=1 source "$DIR_SKILL/scripts/labcron-llm.sh"
+  buscar_node() { return 0; }; poner_al_dia() { return 0; }; detener() { return 0; }; vivo() { return 1; }
+  recompilar_si_cambio_node() { return 0; }; panel_ok() { return 0; }
+  node_cualquiera() { node "$@"; }
+  compila_bien() { mkdir -p "$DIR/node_modules/dep" "$DIR/server/dist"; echo v2 > "$DIR/server/dist/index.js"; echo v2 > "$DIR/node_modules/dep/x"; }
+  ultimo() { ls -1 "$RECIBOS"/*.json | sort | tail -1; }
+  campo() { node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"))[process.argv[2]])' "$(ultimo)" "$1"; }
+
+  # 1. La compilación falla: vuelve a v1 (compilado y dependencias) y el recibo dice revertida.
+  preparar; arranques=0
+  compilar() { mkdir -p "$DIR/node_modules"; echo roto > "$DIR/server/dist/index.js"; return 1; }
+  iniciar() { arranques=$((arranques + 1)); return 0; }
+  actualizar_router >/dev/null && exit 1
+  [ "$(cat "$DIR/server/dist/index.js")" = v1 ] && [ "$(cat "$DIR/node_modules/dep/x")" = v1 ]
+  [ "$(cat "$DIR/node_modules/.labcron-compilado")" = v1commit ] && [ ! -e "$RESPALDO" ] && [ "$arranques" = 1 ]
+  [ "$(campo resultado)" = revertida ] && [ "$(campo etapa)" = compilar ] && [ "$(campo desde)" = v1commi ]
+
+  # 2. Compila pero no arranca: vuelve a v1 y también a la base de antes.
+  preparar; arranques=0
+  compilar() { compila_bien; echo base-migrada > "$DIR/server/data/freeapi.db"; }
+  iniciar() { arranques=$((arranques + 1)); [ "$(cat "$DIR/server/dist/index.js")" = v1 ]; }
+  actualizar_router >/dev/null && exit 1
+  [ "$(cat "$DIR/server/dist/index.js")" = v1 ] && [ "$(cat "$DIR/server/data/freeapi.db")" = base-v1 ] && [ "$arranques" = 2 ]
+  [ "$(campo resultado)" = revertida ] && [ "$(campo etapa)" = arrancar ] && [ ! -e "$RESPALDO" ]
+
+  # 3. Todo bien: queda v2, el respaldo se borra entero y el recibo dice correcta.
+  preparar; compilar() { compila_bien; }; iniciar() { return 0; }
+  actualizar_router >/dev/null
+  [ "$(cat "$DIR/server/dist/index.js")" = v2 ] && [ ! -e "$RESPALDO" ]
+  [ "$(campo resultado)" = correcta ] && [ "$(campo fin)" != null ]
+
+  # 4. Corte a mitad (PC apagada durante la compilación): reanudar_si_cortada vuelve a v1 y marca el recibo.
+  preparar; recibo en_curso compilar; respaldar
+  echo mitad > "$DIR/server/dist/index.js"; mkdir -p "$DIR/node_modules"
+  rm -f "$CANDADO"
+  reanudar_si_cortada >/dev/null
+  [ "$(cat "$DIR/server/dist/index.js")" = v1 ] && [ "$(cat "$DIR/node_modules/dep/x")" = v1 ] && [ ! -e "$RESPALDO" ]
+  [ "$(campo resultado)" = interrumpida ]
+  # Con una actualización en curso (candado fresco) no toca nada.
+  preparar; respaldar; date +%s > "$CANDADO"
+  reanudar_si_cortada >/dev/null
+  [ -f "$RESPALDO/.completo" ] && rm -rf "$RESPALDO" "$CANDADO"
+
+  # 5. Sin versión buena previa no hay respaldo; y se guardan solo los últimos 20 recibos.
+  preparar; rm -f "$DIR/node_modules/.labcron-compilado"; respaldar; [ ! -e "$RESPALDO" ]
+  for i in $(seq 1 25); do RECIBO="$RECIBOS/2026010$((i / 10))-0000$((i % 10))$i.json" recibo correcta; done
+  [ "$(ls -1 "$RECIBOS"/*.json | wc -l)" -le 20 ]
+  rm -rf "$base"
+  echo 'Labcron: actualizar vuelve atrás si falla, limpia si sale bien, recupera un corte y deja recibo OK'
+)
 echo 'Pruebas sin git OK'
