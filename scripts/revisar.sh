@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
-# Uso: revisar.sh [--arreglar]   Tabla de comprobaciones de la skill y del router (✔ bien · ! aviso · ✘ falla).
+# Uso: revisar.sh [--arreglar] [--tsv]   Tabla de comprobaciones de la skill y del router (✔ bien · ! aviso · ✘ falla).
 #   --arreglar aplica solo los arreglos seguros: crea la configuración, quita un candado viejo, poda worktrees
-#   borrados, limpia copias de trabajo ya integradas y enciende el router si está compilado. Lo demás lo indica.
+#   borrados, limpia copias de trabajo ya integradas y enciende el router si está compilado.
+#   --tsv: una fila por línea «marca<TAB>comprobación<TAB>detalle<TAB>arreglable(1|0)», sin encabezado (para el panel).
 set -u
 source "$(dirname "$0")/comun.sh" ""
-ARREGLAR=""; [ "${1:-}" = --arreglar ] && ARREGLAR=1
+ARREGLAR=""; TSV=""
+for opcion in "$@"; do
+  case $opcion in --arreglar) ARREGLAR=1 ;; --tsv) TSV=1 ;; esac
+done
 fallas=0
 fila() {  # <✔|!|✘> <comprobación> <detalle> [arreglo seguro: comando]
   local marca=$1 nombre=$2 detalle=$3 arreglo=${4:-}
@@ -14,7 +18,11 @@ fila() {  # <✔|!|✘> <comprobación> <detalle> [arreglo seguro: comando]
     detalle="$detalle → orq revisar --arreglar"
   fi
   [ "$marca" = ✘ ] && fallas=$((fallas + 1))
-  printf '  %s  %-30s %s\n' "$marca" "$nombre" "$detalle"
+  if [ -n "$TSV" ]; then
+    printf '%s\t%s\t%s\t%s\n' "$marca" "$nombre" "${detalle% → orq revisar --arreglar}" "$([ -n "$arreglo" ] && [ "$marca" != ✔ ] && echo 1 || echo 0)"
+  else
+    printf '  %s  %-30s %s\n' "$marca" "$nombre" "$detalle"
+  fi
 }
 
 echo "Revisión de la skill y del router"
