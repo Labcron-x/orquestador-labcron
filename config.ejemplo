@@ -54,3 +54,5 @@ ORQ_CONSULTA="opencode"       # preguntas sin repo (consultar.sh)
 # VIGILAR_DENEGADAS="3"             # corta al agente tras N permisos negados seguidos (0 = no cortar)
 
 # ORQ_PISTAS="1"                    # el reintento lleva los últimos pasos y el estado de git (0 = no)
+
+# ORQ_ARCHIVAR="1"                  # FORZAR=1 limpiar.sh guarda el trabajo sin integrar en refs/orquestar/archivo (0 = no)
