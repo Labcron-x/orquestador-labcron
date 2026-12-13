@@ -136,6 +136,34 @@ detener_agente() {  # <pid de bash> [ID]: en Windows se busca el exe del agente 
   wp=$(cat "/proc/$1/winpid" 2>/dev/null) && taskkill //F //T //PID "$wp" >/dev/null 2>&1
   pkill -P "$1" 2>/dev/null; kill "$1" 2>/dev/null
 }
+# Cuota agotada: se recuerda hasta que se renueva para no relanzar a un agente que va a fallar igual.
+DIR_AGOTADOS=${ORQ_AGOTADOS:-$HOME/.local/share/orquestar-agentes/agotados}
+marcar_agotado() {  # <agente> [segundos hasta que vuelve; sin dato = ORQ_AGOTADO_MIN (30) min]
+  local seg=${2:-}
+  [[ $seg =~ ^[0-9]+$ ]] || seg=$(( ${ORQ_AGOTADO_MIN:-30} * 60 ))
+  mkdir -p "$DIR_AGOTADOS" && echo $(( $(date +%s) + seg )) > "$DIR_AGOTADOS/$1"
+}
+agotado_hasta() {  # <agente>: imprime la hora (epoch) si sigue agotado; si ya volvió, borra la marca
+  local f="$DIR_AGOTADOS/$1" hasta
+  hasta=$(cat "$f" 2>/dev/null) || return 1
+  if [[ $hasta =~ ^[0-9]+$ ]] && (( hasta > $(date +%s) )); then echo "$hasta"; return 0; fi
+  rm -f "$f"; return 1
+}
+texto_espera() {  # <epoch> → "3 h 12 min" o "25 min"
+  local s=$(( $1 - $(date +%s) )); (( s < 0 )) && s=0
+  if (( s >= 3600 )); then echo "$((s / 3600)) h $((s % 3600 / 60)) min"; else echo "$(( (s + 59) / 60 )) min"; fi
+}
+relevo_agente() {  # <agente agotado>: primer agente de ORQ_PRIORIDAD activo, instalado y con cuota
+  local a
+  for a in ${ORQ_PRIORIDAD:-}; do
+    [ "$a" = "$1" ] && continue
+    [[ " ${ORQ_DESACTIVADOS:-} " == *" $a "* ]] && continue
+    agotado_hasta "$a" >/dev/null && continue
+    ( cargar_agente "$a" >/dev/null 2>&1 ) || continue
+    echo "$a"; return 0
+  done
+  return 1
+}
 # Vigilante sin tokens: revisa errores de cuota cada 15 s y actividad cada ORQ_VIGILAR_SEG (300 s).
 vigilar_agente() {  # <pid> <registro> [bytes previos: solo se revisa lo que escribe este intento]
   local pid=$1 log=$2 desde=${3:-0} seg=${ORQ_VIGILAR_SEG:-300} ciclos=${ORQ_VIGILAR_CICLOS:-2}
@@ -154,6 +182,7 @@ vigilar_agente() {  # <pid> <registro> [bytes previos: solo se revisa lo que esc
     fi
     if [ -n "$bloqueo" ]; then
       motivo="bloqueo conocido: $bloqueo"
+      [ -n "${AGENTE:-}" ] && marcar_agotado "$AGENTE" "$(node "$DIR_SCRIPTS/extraer.js" "$log" --renueva "$desde" 2>/dev/null)"
     elif [ -n "$circulo" ]; then
       motivo="en círculo: $circulo"
     elif ! kill -0 "$pid" 2>/dev/null; then

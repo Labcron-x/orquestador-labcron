@@ -3,8 +3,9 @@
 set -eu
 DIR_SKILL=$(cd "$(dirname "$0")/.." && pwd)
 TMP_PRUEBA=$(mktemp -d)
+ORQ_AGOTADOS=$(mktemp -d); export ORQ_AGOTADOS
 export DIR_SKILL TMP_PRUEBA
-trap 'rm -f "$TMP_PRUEBA/args" "$TMP_PRUEBA/stdin" "$TMP_PRUEBA/registro" "$TMP_PRUEBA/tarea" "$TMP_PRUEBA/config" "$TMP_PRUEBA/instalacion"; rmdir "$TMP_PRUEBA"' EXIT
+trap 'rm -rf "$ORQ_AGOTADOS"; rm -f "$TMP_PRUEBA/args" "$TMP_PRUEBA/stdin" "$TMP_PRUEBA/registro" "$TMP_PRUEBA/tarea" "$TMP_PRUEBA/config" "$TMP_PRUEBA/instalacion"; rmdir "$TMP_PRUEBA"' EXIT
 
 capturar() {
   printf '%s\n' "$@" > "$TMP_PRUEBA/args"
@@ -539,5 +540,31 @@ NODE
   grep -q 'se está actualizando' <<<"$salida" && { echo "candado viejo: no debía esperar"; exit 1; }
   rm -rf "$dir"
   echo 'Labcron: iniciar espera a una actualización en curso e ignora un candado viejo OK'
+)
+
+(
+  ORQ_CONFIG=/dev/null source "$DIR_SKILL/scripts/comun.sh" ""
+  r="$TMP_PRUEBA/registro"
+  printf '%s\n' '{"type":"error","error":"Individual quota reached. Resets in 20h17m22s."}' > "$r"
+  [ "$(node "$DIR_SCRIPTS/extraer.js" "$r" --renueva 0)" = 73042 ]
+  printf '%s\n' 'Quota exceeded, retry after 30s' > "$r"
+  [ "$(node "$DIR_SCRIPTS/extraer.js" "$r" --renueva 0)" = 30 ]
+  printf '%s\n' 'Quota exceeded' > "$r"
+  [ -z "$(node "$DIR_SCRIPTS/extraer.js" "$r" --renueva 0)" ]
+  rm -f "$r"
+  marcar_agotado agy 3600
+  agotado_hasta agy >/dev/null
+  ! agotado_hasta codex >/dev/null
+  marcar_agotado codex 0
+  ! agotado_hasta codex >/dev/null
+  [ ! -f "$DIR_AGOTADOS/codex" ]
+  marcar_agotado opencode
+  (( $(agotado_hasta opencode) - $(date +%s) > 1700 ))
+  ORQ_PRIORIDAD="agy gemini-cli opencode labcron" ORQ_DESACTIVADOS="gemini-cli"
+  cargar_agente() { case $1 in labcron) return 0 ;; *) return 3 ;; esac; }
+  [ "$(relevo_agente agy)" = labcron ]
+  [ "$(texto_espera $(( $(date +%s) + 7260 )))" = '2 h 1 min' ]
+  rm -f "$DIR_AGOTADOS"/*
+  echo 'Cuota: renovación leída del error, agente agotado recordado y relevo OK'
 )
 echo 'Pruebas sin git OK'

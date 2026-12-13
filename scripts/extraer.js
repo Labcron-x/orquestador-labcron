@@ -1,10 +1,10 @@
 // Lee el registro de cualquier agente (agy, OpenCode, Gemini CLI, Codex).
-// Uso: node extraer.js <registro> [--sesion | --respuesta | --uso [--desde <bytes>] | --bloqueo <bytes> | --circulo <bytes> [veces]]
+// Uso: node extraer.js <registro> [--sesion | --respuesta | --uso [--desde <bytes>] | --bloqueo <bytes> | --circulo <bytes> [veces] | --renueva <bytes>]
 const fs = require("fs");
 const [, , ruta, modo] = process.argv;
 let texto = "";
 if (fs.existsSync(ruta)) {
-  const desde = modo === "--bloqueo" || modo === "--circulo" ? Number(process.argv[4] ?? 0)
+  const desde = modo === "--bloqueo" || modo === "--circulo" || modo === "--renueva" ? Number(process.argv[4] ?? 0)
     : modo === "--uso" && process.argv.includes("--desde")
       ? Number(process.argv[process.argv.indexOf("--desde") + 1]) : 0;
   if (!Number.isSafeInteger(desde) || desde < 0) throw new Error("Byte inicial inválido");
@@ -17,6 +17,18 @@ if (fs.existsSync(ruta)) {
 }
 
 const lineas = texto.split(/\r?\n/);
+
+if (modo === "--renueva") {
+  // Cuánto falta para que vuelva la cuota, si el error lo dice: "Resets in 20h17m22s", "retry after 30s", "try again in 5m".
+  const m = texto.match(/(?:resets?|try again|retry)\s*(?:in|after)?[:\s]+((?:\d+\s*(?:h|min|m|sec|s)\s*)+)/i);
+  if (m) {
+    let seg = 0;
+    for (const [, n, u] of m[1].matchAll(/(\d+)\s*(h|min|m|sec|s)/gi))
+      seg += Number(n) * ({h: 3600, min: 60, m: 60, sec: 1, s: 1}[u.toLowerCase()]);
+    if (seg > 0) process.stdout.write(String(seg));
+  }
+  process.exit(0);
+}
 
 if (modo === "--circulo") {
   // Agente en círculo: la misma herramienta con la misma entrada N veces (OpenCode: eventos tool_use).
