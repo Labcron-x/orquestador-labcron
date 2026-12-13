@@ -614,4 +614,27 @@ NODE
   rm -f "$e" "$e.tabla"
   echo 'Estado: plantilla con decisiones, errores y bloqueado; inicio muestra lo bloqueado OK'
 )
+(
+  export DIR_SCRIPTS="$DIR_SKILL/scripts"
+  repo="$TMP_PRUEBA/repo-archivo"
+  export ORQ_WT_PADRE="$TMP_PRUEBA/wts" ORQ_CONFIG=/dev/null
+  git init -q -b main "$repo" && cd "$repo"
+  git -c user.name=t -c user.email=t@t commit -q --allow-empty -m base
+  # Con trabajo sin integrar: se archiva (commit + cambio sin commit) y se puede recuperar.
+  git worktree add -q "$ORQ_WT_PADRE/wt-repo-archivo-T1" -b agente/T1
+  ( cd "$ORQ_WT_PADRE/wt-repo-archivo-T1" && echo uno > a.txt && git add a.txt \
+      && git -c user.name=t -c user.email=t@t commit -q -m "T1 parte" && echo dos > b.txt )
+  salida=$(FORZAR=1 bash "$DIR_SCRIPTS/limpiar.sh" T1)
+  grep -q '^Archivado: refs/orquestar/archivo/T1-' <<< "$salida"
+  ref=$(git for-each-ref refs/orquestar/archivo --format='%(refname)')
+  [ "$(git show "$ref:b.txt")" = dos ] && [ "$(git show "$ref:a.txt")" = uno ]
+  ! git rev-parse -q --verify agente/T1 >/dev/null
+  bash "$DIR_SCRIPTS/limpiar.sh" --archivo | grep -q 'archivo: cambios sin commit de T1'
+  # Sin nada propio: no se archiva.
+  git worktree add -q "$ORQ_WT_PADRE/wt-repo-archivo-T2" -b agente/T2
+  ! FORZAR=1 bash "$DIR_SCRIPTS/limpiar.sh" T2 | grep -q '^Archivado'
+  [ "$(git for-each-ref refs/orquestar/archivo | wc -l)" -eq 1 ]
+  cd / && rm -rf "$repo" "$ORQ_WT_PADRE"
+  echo 'Limpiar: archiva el trabajo sin integrar antes de descartarlo OK'
+)
 echo 'Pruebas sin git OK'
