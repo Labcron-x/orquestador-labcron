@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Uso: revisar.sh [--arreglar] [--tsv]   Tabla de comprobaciones de la skill y del router (✔ bien · ! aviso · ✘ falla).
 #   --arreglar aplica solo los arreglos seguros: crea la configuración, quita un candado viejo, poda worktrees
-#   borrados, limpia copias de trabajo ya integradas y enciende el router si está compilado.
+#   borrados, limpia copias de trabajo ya integradas y enciende el router si está compilado. Lo demás lo indica.
 #   --tsv: una fila por línea «marca<TAB>comprobación<TAB>detalle<TAB>arreglable(1|0)», sin encabezado (para el panel).
 set -u
 source "$(dirname "$0")/comun.sh" ""
@@ -25,7 +25,7 @@ fila() {  # <✔|!|✘> <comprobación> <detalle> [arreglo seguro: comando]
   fi
 }
 
-echo "Revisión de la skill y del router"
+[ -n "$TSV" ] || echo "Revisión de la skill y del router"
 # 1. Configuración.
 if [ -f "$CONFIG" ]; then fila ✔ "Configuración" "$CONFIG"
 else fila ✘ "Configuración" "falta $CONFIG" "mkdir -p '$(dirname "$CONFIG")' && cp '$DIR_SKILL/config.ejemplo' '$CONFIG'"; fi
@@ -78,6 +78,6 @@ if [ -d "$DIR_LLM/.git" ]; then
   else fila ! "Router encendido" "apagado y sin compilar ($URL)"; fi
 fi
 
-echo
-if [ "$fallas" -gt 0 ]; then echo "Fallas: $fallas"; exit 1; fi
-echo "Sin fallas."
+[ -n "$TSV" ] || echo
+if [ "$fallas" -gt 0 ]; then [ -n "$TSV" ] || echo "Fallas: $fallas"; exit 1; fi
+[ -n "$TSV" ] || echo "Sin fallas."

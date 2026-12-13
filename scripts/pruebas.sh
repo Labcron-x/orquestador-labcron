@@ -651,6 +651,10 @@ NODE
   grep -q '✘  Router compilado .*≠ código' <<< "$salida"
   grep -q '!  Router encendido .*apagado y sin compilar' <<< "$salida"
   grep -qx 'Fallas: 3' <<< "$salida"
+  tsv=$(bash "$DIR_SCRIPTS/revisar.sh" --tsv) && exit 1
+  [ "$(head -1 <<< "$tsv")" = "$(printf '✘\tConfiguración\tfalta %s\t1' "$d/config")" ]
+  grep -q "$(printf '^✘\tRouter compilado\t.*≠ código.*\t0$')" <<< "$tsv"
+  ! grep -q 'Fallas:\|Revisión de\|orq revisar --arreglar' <<< "$tsv"
   salida=$(bash "$DIR_SCRIPTS/revisar.sh" --arreglar) && exit 1
   [ -f "$d/config" ] && [ ! -f "$d/llm/.labcron-actualizando" ]
   grep -q '✔  Configuración .*arreglado' <<< "$salida"
