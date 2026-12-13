@@ -31,7 +31,7 @@ cargar_agente() {  # <nombre>
   local f="$DIR_SKILL/agentes/$AGENTE.sh"
   [ -f "$f" ] || { echo "Agente desconocido: $1. Disponibles: $(ls "$DIR_SKILL/agentes" | sed 's/\.sh$//' | tr '\n' ' ')"; return 2; }
   BIN=""; MODELO_DEF=""; ESCALA=""
-  unset VIGILAR_CUOTA VIGILAR_MAX_MIN VIGILAR_CIRCULO
+  unset VIGILAR_CUOTA VIGILAR_MAX_MIN VIGILAR_CIRCULO VIGILAR_DENEGADAS
   unset -f agente_vivo
   source "$f"
   [ -n "$BIN" ] && { [ -x "$BIN" ] || command -v "$BIN" >/dev/null; } || {
@@ -167,7 +167,7 @@ relevo_agente() {  # <agente agotado>: primer agente de ORQ_PRIORIDAD activo, in
 # Vigilante sin tokens: revisa errores de cuota cada 15 s y actividad cada ORQ_VIGILAR_SEG (300 s).
 vigilar_agente() {  # <pid> <registro> [bytes previos: solo se revisa lo que escribe este intento]
   local pid=$1 log=$2 desde=${3:-0} seg=${ORQ_VIGILAR_SEG:-300} ciclos=${ORQ_VIGILAR_CICLOS:-2}
-  local previo=$desde quietos=0 inicio=$SECONDS revision=$SECONDS cuota=$SECONDS paso=15 tope="" tam motivo="" bloqueo="" circulo=""
+  local previo=$desde quietos=0 inicio=$SECONDS revision=$SECONDS cuota=$SECONDS paso=15 tope="" tam motivo="" bloqueo="" circulo="" negadas=""
   if (( seg > 0 && seg < paso )); then paso=$seg; fi
   if [[ ${VIGILAR_MAX_MIN:-} =~ ^[0-9]+$ ]]; then tope=$((10#$VIGILAR_MAX_MIN * 60)); fi
   while kill -0 "$pid" 2>/dev/null; do
@@ -180,11 +180,17 @@ vigilar_agente() {  # <pid> <registro> [bytes previos: solo se revisa lo que esc
     if [[ ${VIGILAR_CIRCULO:-0} =~ ^[0-9]+$ ]] && (( 10#${VIGILAR_CIRCULO:-0} > 1 )); then
       circulo=$(node "$DIR_SCRIPTS/extraer.js" "$log" --circulo "$desde" "$VIGILAR_CIRCULO" 2>/dev/null) || circulo=""
     fi
+    # VIGILAR_DENEGADAS=N (3 por defecto; 0 lo apaga): corta tras N permisos negados seguidos.
+    if [[ ${VIGILAR_DENEGADAS:-3} =~ ^[0-9]+$ ]] && (( 10#${VIGILAR_DENEGADAS:-3} > 1 )); then
+      negadas=$(node "$DIR_SCRIPTS/extraer.js" "$log" --denegadas "$desde" "${VIGILAR_DENEGADAS:-3}" 2>/dev/null) || negadas=""
+    fi
     if [ -n "$bloqueo" ]; then
       motivo="bloqueo conocido: $bloqueo"
       [ -n "${AGENTE:-}" ] && marcar_agotado "$AGENTE" "$(node "$DIR_SCRIPTS/extraer.js" "$log" --renueva "$desde" 2>/dev/null)"
     elif [ -n "$circulo" ]; then
       motivo="en círculo: $circulo"
+    elif [ -n "$negadas" ]; then
+      motivo="$negadas; relánzalo con otra instrucción o adjunta lo que necesita"
     elif ! kill -0 "$pid" 2>/dev/null; then
       break
     elif [ -n "$tope" ] && (( SECONDS - inicio >= tope )); then
