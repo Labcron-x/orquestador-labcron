@@ -52,3 +52,5 @@ ORQ_CONSULTA="opencode"       # preguntas sin repo (consultar.sh)
 
 # ── Otros controles del vigilante ──────────────────────────────────────────────────────
 # VIGILAR_DENEGADAS="3"             # corta al agente tras N permisos negados seguidos (0 = no cortar)
+
+# ORQ_PISTAS="1"                    # el reintento lleva los últimos pasos y el estado de git (0 = no)

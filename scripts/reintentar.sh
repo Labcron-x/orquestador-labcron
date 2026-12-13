@@ -29,6 +29,17 @@ else
   PROMPT="$MARCA La validación de la tarea $ID (archivo $ID.md en docs/agentes/tareas) falló: $MENSAJE
 Corrige dentro de este directorio, vuelve a correr la verificación de la tarea y actualiza $REPORTE. No corras git."
 fi
+# Pistas del intento anterior (ORQ_PISTAS=0 las apaga): el agente no repite a ciegas lo que ya falló.
+if [ "${ORQ_PISTAS:-1}" != 0 ] && [ "$MODO" != lectura ]; then
+  PASOS=$(node "$DIR_SCRIPTS/extraer.js" "$LOG.jsonl" --pasos 8 2>/dev/null)
+  CAMBIOS=$(git -C "$WT" status --short 2>/dev/null | head -15)
+  COMMITS=$(git -C "$WT" log --oneline "$BASE..HEAD" 2>/dev/null | head -5)
+  PISTAS=""
+  [ -n "$PASOS" ] && PISTAS+=$'\nÚltimos pasos del intento anterior:\n'"$PASOS"
+  [ -n "$CAMBIOS" ] && PISTAS+=$'\nArchivos cambiados sin commit:\n'"$CAMBIOS"
+  [ -n "$COMMITS" ] && PISTAS+=$'\nCommits ya hechos en esta rama:\n'"$COMMITS"
+  [ -n "$PISTAS" ] && PROMPT+=$'\n\nPistas (no repitas lo que ya falló):'"${PISTAS:0:2500}"
+fi
 if [ "$MODO" = lectura ]; then
   PROMPT="$MARCA Revisa AGENTS.md, la tarea $ID (archivo $ID.md en docs/agentes/tareas) y el reporte $REPORTE si existe. Problema: $MENSAJE
 MODO SOLO LECTURA: no modifiques, crees ni borres archivos. Solo lee e investiga dentro de este directorio, sin comandos que cambien algo. No corras git. No escribas el reporte en un archivo: tu respuesta final es el reporte completo."

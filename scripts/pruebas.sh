@@ -578,4 +578,22 @@ NODE
   rm -f "$DIR_AGOTADOS"/*
   echo 'Cuota: renovación leída del error, agente agotado recordado y relevo OK'
 )
+
+(
+  export DIR_SCRIPTS="$DIR_SKILL/scripts"
+  r="$TMP_PRUEBA/registro"
+  {
+    printf '%s\n' '{"type":"tool_use","part":{"tool":"read","state":{"status":"completed","input":{"filePath":"src/a.ts"}}}}'
+    printf '%s\n' '{"type":"tool_use","part":{"tool":"bash","state":{"status":"error","input":{"command":"npm   test"},"error":"exit 1"}}}'
+    printf '%s\n' '{"type":"item.completed","item":{"type":"command_execution","command":"git status","exit_code":0}}'
+    printf '%s\n' '{"type":"item.completed","item":{"type":"file_change","changes":[{"path":"b.ts"}]}}'
+    printf '%s\n' 'ALERTA: agente colgado (sin actividad). Detenido por el vigilante.'
+  } > "$r"
+  esperado=$'- bash npm test → error: exit 1\n- bash git status\n- edita b.ts\nALERTA: agente colgado (sin actividad). Detenido por el vigilante.'
+  [ "$(node "$DIR_SCRIPTS/extraer.js" "$r" --pasos 3)" = "$esperado" ]
+  [ "$(node "$DIR_SCRIPTS/extraer.js" "$r" --pasos 8 | head -1)" = '- read src/a.ts' ]
+  [ -z "$(node "$DIR_SCRIPTS/extraer.js" "$TMP_PRUEBA/no-existe" --pasos 8)" ]
+  rm -f "$r"
+  echo 'Pistas: últimos pasos y aviso del vigilante para el reintento OK'
+)
 echo 'Pruebas sin git OK'
