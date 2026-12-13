@@ -1,5 +1,5 @@
 // Lee el registro de cualquier agente (agy, OpenCode, Gemini CLI, Codex).
-// Uso: node extraer.js <registro> [--sesion | --respuesta | --uso [--desde <bytes>] | --bloqueo <bytes> | --circulo <bytes> [veces] | --renueva <bytes> | --denegadas <bytes> [veces]]
+// Uso: node extraer.js <registro> [--sesion | --respuesta | --uso [--desde <bytes>] | --bloqueo <bytes> | --circulo <bytes> [veces] | --renueva <bytes> | --denegadas <bytes> [veces] | --pasos [n]]
 const fs = require("fs");
 const [, , ruta, modo] = process.argv;
 let texto = "";
@@ -17,6 +17,31 @@ if (fs.existsSync(ruta)) {
 }
 
 const lineas = texto.split(/\r?\n/);
+
+if (modo === "--pasos") {
+  // Últimos pasos del agente para el reintento: herramienta y entrada (OpenCode/Labcron y Codex) y el aviso del vigilante.
+  const n = Number(process.argv[4] ?? 8), pasos = [];
+  let alerta = "";
+  const corto = s => String(s ?? "").replace(/\s+/g, " ").slice(0, 140);
+  for (const linea of lineas) {
+    if (linea.startsWith("ALERTA:")) { alerta = linea; continue; }
+    let e;
+    try { e = JSON.parse(linea); } catch { continue; }
+    if (e?.type === "tool_use" && typeof e.part?.tool === "string") {
+      const s = e.part.state ?? {}, entrada = s.input ?? {};
+      const fallo = s.status === "error" ? " → error: " + corto(s.error).slice(0, 80) : "";
+      pasos.push(`${e.part.tool} ${corto(entrada.filePath ?? entrada.command ?? entrada.path ?? entrada.pattern ?? JSON.stringify(entrada))}${fallo}`);
+    } else if (e?.type === "item.completed" && e.item?.type === "command_execution") {
+      pasos.push(`bash ${corto(e.item.command)}${e.item.exit_code ? " → código " + e.item.exit_code : ""}`);
+    } else if (e?.type === "item.completed" && e.item?.type === "file_change") {
+      pasos.push(`edita ${corto((e.item.changes ?? []).map(c => c.path).join(", "))}`);
+    }
+  }
+  const salida = (Number.isSafeInteger(n) && n > 0 ? pasos.slice(-n) : pasos).map(p => "- " + p);
+  if (alerta) salida.push(alerta);
+  process.stdout.write(salida.join("\n"));
+  process.exit(0);
+}
 
 if (modo === "--denegadas") {
   // Permisos negados seguidos: cada herramienta negada suma; una que termina bien reinicia la cuenta.
