@@ -7,6 +7,16 @@
 set -u
 SIN_META=1 source "$(dirname "$0")/comun.sh" "${2:?Uso: lanzar.sh <agente> <ID> [modelo] [rama-base]}"
 cargar_agente "$1" || exit $?
+if hasta=$(agotado_hasta "$AGENTE"); then
+  echo "$AGENTE sin cuota por $(texto_espera "$hasta") más (se renueva a las $(date -d "@$hasta" +%H:%M 2>/dev/null || echo '?'))."
+  if [ "${ORQ_RELEVO:-1}" != 0 ] && relevo=$(relevo_agente "$AGENTE"); then
+    echo "Relevo: lo hace $relevo (siguiente activo de ORQ_PRIORIDAD, con su modelo por defecto)."
+    cargar_agente "$relevo" || exit $?
+    set -- "$relevo" "$2" - "${4:-}"
+  else
+    echo "No hay otro agente activo con cuota en ORQ_PRIORIDAD: elige otro o espera."; exit 5
+  fi
+fi
 MODELO=${3:-}; [ "$MODELO" = - ] && MODELO=""
 MODELO=${MODELO:-$MODELO_DEF}
 BASE=${4:-$(git -C "$RAIZ" rev-parse --abbrev-ref HEAD)}

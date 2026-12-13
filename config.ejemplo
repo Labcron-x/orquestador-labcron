@@ -44,3 +44,8 @@ ORQ_CONSULTA="opencode"       # preguntas sin repo (consultar.sh)
 # OPENCODE_FLAGS="--auto"                      # aprueba todo lo que no esté en su lista deny
 # GEMINI_CLI_APROBACION="yolo"                 # auto_edit (defecto) | yolo
 # CODEX_SANDBOX="workspace-write"              # workspace-write (defecto, sin red) | danger-full-access
+
+# ── Cuota agotada: recordar y relevar ────────────────────────────────────────────────
+# ORQ_AGOTADOS="$HOME/.local/share/orquestar-agentes/agotados"  # carpeta de marcas de agotado
+# ORQ_AGOTADO_MIN="30"              # minutos de tolerancia si el error no dice cuándo vuelve
+# ORQ_RELEVO="1"                    # 1 = relevar a siguiente agente con cuota; 0 = falla con aviso
