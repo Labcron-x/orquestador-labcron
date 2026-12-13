@@ -727,3 +727,4 @@ NODE
   rm -rf "$base"
   echo 'Labcron: actualizar vuelve atrás si falla, limpia si sale bien, recupera un corte y deja recibo OK'
 )
+echo 'Pruebas sin git OK'
