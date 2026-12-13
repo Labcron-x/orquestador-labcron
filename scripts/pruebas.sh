@@ -637,4 +637,29 @@ NODE
   cd / && rm -rf "$repo" "$ORQ_WT_PADRE"
   echo 'Limpiar: archiva el trabajo sin integrar antes de descartarlo OK'
 )
+(
+  export DIR_SCRIPTS="$DIR_SKILL/scripts"
+  d="$TMP_PRUEBA/revisar"; mkdir -p "$d/llm/node_modules" "$d/fuera"
+  git init -q -b main "$d/llm" && git -C "$d/llm" -c user.name=t -c user.email=t@t commit -q --allow-empty -m base
+  echo viejo > "$d/llm/node_modules/.labcron-compilado"
+  echo $(( $(date +%s) - 4000 )) > "$d/llm/.labcron-actualizando"
+  export ORQ_CONFIG="$d/config" LABCRON_LLM_DIR="$d/llm" LABCRON_URL=http://127.0.0.1:9 ORQ_PRIORIDAD="" ORQ_AGOTADOS="$d/agotados"
+  cd "$d/fuera"
+  salida=$(bash "$DIR_SCRIPTS/revisar.sh") && exit 1
+  grep -q '✘  Configuración' <<< "$salida"
+  grep -q '✘  Candado de actualización .*orq revisar --arreglar' <<< "$salida"
+  grep -q '✘  Router compilado .*≠ código' <<< "$salida"
+  grep -q '!  Router encendido .*apagado y sin compilar' <<< "$salida"
+  grep -qx 'Fallas: 3' <<< "$salida"
+  salida=$(bash "$DIR_SCRIPTS/revisar.sh" --arreglar) && exit 1
+  [ -f "$d/config" ] && [ ! -f "$d/llm/.labcron-actualizando" ]
+  grep -q '✔  Configuración .*arreglado' <<< "$salida"
+  grep -qx 'Fallas: 1' <<< "$salida"
+  git -C "$d/llm" rev-parse HEAD > "$d/llm/node_modules/.labcron-compilado"
+  salida=$(bash "$DIR_SCRIPTS/revisar.sh")
+  grep -q '✔  Router compilado .*al día' <<< "$salida"
+  grep -qx 'Sin fallas.' <<< "$salida"
+  cd / && rm -rf "$d"
+  echo 'Revisar: tabla de comprobaciones y arreglos seguros OK'
+)
 echo 'Pruebas sin git OK'

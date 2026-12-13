@@ -146,7 +146,9 @@ Salidas: **0** publicada o simulación completa, **1** fallo, **2** notas listas
 
 ## Entre tareas
 
-- Corre `bash $S/scripts/consumo.sh [días|todo]` al cerrar un lote o si el usuario pregunta por gasto: tokens, fallos y
+- Si algo falla sin motivo claro (agente que no arranca, router viejo o apagado, copias sueltas), corre
+  `bash $S/scripts/revisar.sh`: tabla con el arreglo de cada fila; `--arreglar` aplica solo los seguros.
+- Corre `bash $S/scripts/consumo.sh [días|todo]` al cerrar un lote o si el usuário pregunta por gasto: tokens, fallos y
   tiempo por agente y modelo. Si un agente acumula fallos, prefiere otros.
 - Al cerrar cada lote: ESTADO.md al día (tablero, decisiones, errores y arreglos, bloqueado y siguiente paso concreto; conserva lo anterior y agrega, no reescribas) y `bash $S/scripts/guardar.sh "<mensaje>"`, para que cualquier resumen de
   contexto o sesión nueva retome desde ahí. Revisa `ls ..`: no deben quedar `wt-*` integrados.
