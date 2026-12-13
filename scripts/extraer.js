@@ -1,10 +1,10 @@
 // Lee el registro de cualquier agente (agy, OpenCode, Gemini CLI, Codex).
-// Uso: node extraer.js <registro> [--sesion | --respuesta | --uso [--desde <bytes>] | --bloqueo <bytes> | --circulo <bytes> [veces] | --renueva <bytes>]
+// Uso: node extraer.js <registro> [--sesion | --respuesta | --uso [--desde <bytes>] | --bloqueo <bytes> | --circulo <bytes> [veces] | --renueva <bytes> | --denegadas <bytes> [veces]]
 const fs = require("fs");
 const [, , ruta, modo] = process.argv;
 let texto = "";
 if (fs.existsSync(ruta)) {
-  const desde = modo === "--bloqueo" || modo === "--circulo" || modo === "--renueva" ? Number(process.argv[4] ?? 0)
+  const desde = modo === "--bloqueo" || modo === "--circulo" || modo === "--renueva" || modo === "--denegadas" ? Number(process.argv[4] ?? 0)
     : modo === "--uso" && process.argv.includes("--desde")
       ? Number(process.argv[process.argv.indexOf("--desde") + 1]) : 0;
   if (!Number.isSafeInteger(desde) || desde < 0) throw new Error("Byte inicial inválido");
@@ -17,6 +17,30 @@ if (fs.existsSync(ruta)) {
 }
 
 const lineas = texto.split(/\r?\n/);
+
+if (modo === "--denegadas") {
+  // Permisos negados seguidos: cada herramienta negada suma; una que termina bien reinicia la cuenta.
+  const veces = Number(process.argv[5] ?? 3), negado = /rejected permission|permission denied|was denied|not allowed to use/i;
+  let seguidas = 0, ultima = "";
+  for (const linea of lineas) {
+    let e;
+    try { e = JSON.parse(linea); } catch { continue; }
+    const p = e?.type === "tool_use" ? e.part : null;
+    if (!p || typeof p.tool !== "string") continue;
+    if (p.state?.status === "error" && negado.test(String(p.state.error ?? ""))) {
+      seguidas++;
+      const entrada = p.state.input ?? {};
+      ultima = p.tool + " " + String(entrada.filePath ?? entrada.command ?? entrada.path ?? JSON.stringify(entrada)).slice(0, 120);
+    } else if (p.state?.status === "completed") {
+      seguidas = 0;
+    }
+    if (Number.isSafeInteger(veces) && veces > 1 && seguidas >= veces) {
+      process.stdout.write(`${seguidas} permisos negados seguidos (último: ${ultima})`);
+      break;
+    }
+  }
+  process.exit(0);
+}
 
 if (modo === "--renueva") {
   // Cuánto falta para que vuelva la cuota, si el error lo dice: "Resets in 20h17m22s", "retry after 30s", "try again in 5m".

@@ -128,6 +128,17 @@ done
   : > "$registro"
   VIGILAR_MAX_MIN=0 corte 'tiempo máximo (0 min)'
 
+  # Permisos negados: 3 seguidos cortan; una herramienta exitosa en medio reinicia la cuenta.
+  neg='{"type":"tool_use","part":{"tool":"read","state":{"status":"error","input":{"filePath":"C:\\fuera\\a.py"},"error":"The user rejected permission to use this specific tool call."}}}'
+  ok='{"type":"tool_use","part":{"tool":"read","state":{"status":"completed","input":{"filePath":"a.py"}}}}'
+  printf '%s\n%s\n%s\n%s\n' "$neg" "$neg" "$ok" "$neg" > "$registro"
+  [ -z "$(node "$DIR_SCRIPTS/extraer.js" "$registro" --denegadas 0 3)" ]
+  printf '%s\n%s\n' "$neg" "$neg" >> "$registro"
+  [ "$(node "$DIR_SCRIPTS/extraer.js" "$registro" --denegadas 0 3)" = '3 permisos negados seguidos (último: read C:\fuera\a.py)' ]
+  ORQ_VIGILAR_SEG=60 corte '3 permisos negados seguidos (último: read C:\fuera\a.py); relánzalo con otra instrucción o adjunta lo que necesita'
+  ORQ_VIGILAR_SEG=60 VIGILAR_DENEGADAS=0 VIGILAR_MAX_MIN=0 corte 'tiempo máximo (0 min)'
+  : > "$registro"
+
   # En círculo: la misma herramienta con la misma entrada 3 veces corta; 2 no.
   : > "$registro"
   linea='{"type":"tool_use","part":{"tool":"bash","state":{"input":{"command":"git status --porcelain"}}}}'
