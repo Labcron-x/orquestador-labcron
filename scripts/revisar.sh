@@ -39,7 +39,9 @@ if RAIZ=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null | se
   for wt in "$PADRE/wt-$REPO-"*; do
     [ -d "$wt" ] || continue
     id=${wt##*/wt-"$REPO"-}
-    if git -C "$RAIZ" branch --merged HEAD --format='%(refname:short)' | grep -qx "agente/$id"; then
+    if ! git -C "$RAIZ" rev-parse -q --verify "agente/$id" >/dev/null; then
+      fila ! "Copia $id" "carpeta suelta sin rama (ya limpiada)" "rm -rf '$wt'"
+    elif git -C "$RAIZ" branch --merged HEAD --format='%(refname:short)' | grep -qx "agente/$id"; then
       fila ! "Copia $id" "ya integrada, sigue en disco" "cd '$RAIZ' && bash '$DIR_SCRIPTS/limpiar.sh' '$id'"
     else
       fila ! "Copia $id" "sin integrar: integra con orq integrar $id o descarta con FORZAR=1 orq limpiar $id (se archiva)"
