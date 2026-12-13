@@ -15,40 +15,7 @@ nombre=$(basename "$raiz")
 estado="$raiz/docs/agentes/ESTADO.md"
 if [ -f "$estado" ]; then
   printf '── %s: Siguiente paso (docs/agentes/ESTADO.md)\n' "$nombre"
-  awk '
-    { sub(/\r$/, "") }
-    /^## / {
-      seccion = substr($0, 4)
-      sub(/[[:blank:]]+$/, "", seccion)
-      tabla = 0
-      next
-    }
-    seccion == "Siguiente paso" {
-      if (++lineas <= 25) print
-    }
-    seccion == "Tablero" && $0 !~ /\|/ { tabla = 0; next }
-    seccion == "Tablero" {
-      fila = $0
-      gsub(/\\\|/, "_", fila)
-      sub(/^[[:blank:]]*\|?[[:blank:]]*/, "", fila)
-      sub(/\|[[:blank:]]*$/, "", fila)
-      if (fila ~ /^:?-+:?[[:blank:]]*(\|[[:blank:]]*:?-+:?[[:blank:]]*)*$/) {
-        tabla = 1
-      } else if (tabla) {
-        sub(/^.*\|[[:blank:]]*/, "", fila)
-        if (fila !~ /^Hecha/ && abiertas < 15) tablero[++abiertas] = $0
-      }
-    }
-    END {
-      if (lineas > 25) printf "… (%d líneas más en docs/agentes/ESTADO.md)\n", lineas - 25
-      if (abiertas) {
-        print "Tablero abierto:"
-        for (i = 1; i <= abiertas; i++) print tablero[i]
-      } else {
-        print "Tablero: nada abierto."
-      }
-    }
-  ' "$estado"
+  awk -f "$DIR/estado.awk" "$estado"
 else
   printf 'Repo %s: sin docs/agentes/ESTADO.md (prepararlo antes del primer reparto).\n' "$nombre"
 fi
