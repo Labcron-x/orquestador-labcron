@@ -12,7 +12,7 @@ seccion == "Siguiente paso" {
 seccion == "Tablero" && $0 !~ /\|/ { tabla = 0; next }
 seccion == "Tablero" {
   fila = $0
-  gsub(/\|/, "_", fila)
+  gsub(/\\\|/, "_", fila)
   sub(/^[[:blank:]]*\|?[[:blank:]]*/, "", fila)
   sub(/\|[[:blank:]]*$/, "", fila)
   if (fila ~ /^:?-+:?[[:blank:]]*(\|[[:blank:]]*:?-+:?[[:blank:]]*)*$/) {
