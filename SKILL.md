@@ -148,7 +148,7 @@ Salidas: **0** publicada o simulación completa, **1** fallo, **2** notas listas
 
 - Corre `bash $S/scripts/consumo.sh [días|todo]` al cerrar un lote o si el usuario pregunta por gasto: tokens, fallos y
   tiempo por agente y modelo. Si un agente acumula fallos, prefiere otros.
-- Al cerrar cada lote: ESTADO.md al día (tablero + siguiente paso concreto) y `bash $S/scripts/guardar.sh "<mensaje>"`, para que cualquier resumen de
+- Al cerrar cada lote: ESTADO.md al día (tablero, decisiones, errores y arreglos, bloqueado y siguiente paso concreto; conserva lo anterior y agrega, no reescribas) y `bash $S/scripts/guardar.sh "<mensaje>"`, para que cualquier resumen de
   contexto o sesión nueva retome desde ahí. Revisa `ls ..`: no deben quedar `wt-*` integrados.
 - Encadena el siguiente paso sin preguntar, **salvo** si toca un servidor, producción o despliegue; si necesita una
   decisión del usuario; o si no está claro. Ahí te detienes y preguntas.

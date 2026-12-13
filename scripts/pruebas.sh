@@ -596,4 +596,22 @@ NODE
   rm -f "$r"
   echo 'Pistas: últimos pasos y aviso del vigilante para el reintento OK'
 )
+(
+  DIR_SCRIPTS="$DIR_SKILL/scripts"
+  e="$TMP_PRUEBA/ESTADO.md"
+  cp "$DIR_SKILL/plantillas/ESTADO.md" "$e"
+  salida=$(awk -f "$DIR_SCRIPTS/estado.awk" "$e")
+  ! grep -q '^Bloqueado:' <<< "$salida"
+  grep -q '^Tablero: nada abierto.' <<< "$salida"
+  printf '%s\n' '| T1 | Algo | labcron | - | En curso |' '' > "$e.tabla"
+  awk -v fila="$(head -1 "$e.tabla")" '{ print } /^\|---/ { print fila }' "$e" > "$e.2" && mv "$e.2" "$e"
+  sed -i 's|^- <qué espera y de quién; borra esta línea si no hay nada>$|- Clave de la API: la pasa el usuario|' "$e"
+  salida=$(awk -f "$DIR_SCRIPTS/estado.awk" "$e")
+  grep -qx 'Bloqueado:' <<< "$salida"
+  grep -qx -- '- Clave de la API: la pasa el usuario' <<< "$salida"
+  grep -qx '| T1 | Algo | labcron | - | En curso |' <<< "$salida"
+  grep -q '<concreto' <<< "$salida"
+  rm -f "$e" "$e.tabla"
+  echo 'Estado: plantilla con decisiones, errores y bloqueado; inicio muestra lo bloqueado OK'
+)
 echo 'Pruebas sin git OK'
