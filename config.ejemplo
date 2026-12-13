@@ -49,3 +49,6 @@ ORQ_CONSULTA="opencode"       # preguntas sin repo (consultar.sh)
 # ORQ_AGOTADOS="$HOME/.local/share/orquestar-agentes/agotados"  # carpeta de marcas de agotado
 # ORQ_AGOTADO_MIN="30"              # minutos de tolerancia si el error no dice cuándo vuelve
 # ORQ_RELEVO="1"                    # 1 = relevar a siguiente agente con cuota; 0 = falla con aviso
+
+# ── Otros controles del vigilante ──────────────────────────────────────────────────────
+# VIGILAR_DENEGADAS="3"             # corta al agente tras N permisos negados seguidos (0 = no cortar)
