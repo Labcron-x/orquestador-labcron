@@ -19,6 +19,7 @@ if (fs.existsSync(ruta)) {
 const lineas = texto.split(/\r?\n/);
 
 if (modo === "--renueva") {
+  // Cuánto falta para que vuelva la cuota, si el error lo dice: "Resets in 20h17m22s", "retry after 30s", "try again in 5m".
   const m = texto.match(/(?:resets?|try again|retry)\s*(?:in|after)?[:\s]+((?:\d+\s*(?:h|min|m|sec|s)\s*)+)/i);
   if (m) {
     let seg = 0;
