@@ -63,6 +63,19 @@ if [ "$MODO" = lectura ]; then
 fi
 
 echo "Lanzando $ID con $AGENTE (${MODELO:-modelo por defecto}) desde $BASE..."
+# Sin fondo.sh, la tarea igual queda registrada mientras corre: así el panel del chat agente de Labcron la muestra.
+# Al terminar se marca como informada, porque quien la lanzó ya vio el resultado.
+if [ -z "${ORQ_EN_FONDO:-}" ]; then
+  FONDO=${ORQ_FONDO:-$HOME/.cache/orquestar-agentes/fondo}
+  registro=$FONDO/$REPO-$ID
+  if mkdir -p "$FONDO" 2>/dev/null && rm -f "$registro.fin" "$registro.informada" 2>/dev/null; then
+    date +%s > "$registro.inicio"
+    # En Git Bash el panel necesita el PID de Windows, no el de MSYS.
+    { cat "/proc/$$/winpid" 2>/dev/null || echo $$; } > "$registro.pid"
+    echo "Lanzando $ID con $AGENTE (${MODELO:-modelo por defecto}) desde $BASE..." > "$registro.salida"
+    trap 'estado=$?; printf "%s\n" "$estado" > "$registro.fin"; touch "$registro.informada"' EXIT
+  fi
+fi
 ejecutar_agente lanzar "$PROMPT" "$MODELO" || exit $?
 commit_pendiente || exit $?
 cd "$RAIZ" && bash "$DIR_SCRIPTS/resumen.sh" "$ID"

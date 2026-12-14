@@ -12,6 +12,7 @@ if [ "${1:-}" = --ejecutar ]; then
   registro=$FONDO/$clave
   trap 'estado=$?; printf "%s\n" "$estado" > "$registro.fin.tmp"; mv -f "$registro.fin.tmp" "$registro.fin"' EXIT
   trap 'exit 125' HUP INT TERM
+  export ORQ_EN_FONDO=1
   bash "$DIR_SCRIPTS/$1.sh" "${@:2}"
   exit $?
 fi
